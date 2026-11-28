@@ -1,0 +1,49 @@
+package io.github.vladimirizdinsky.nodestead.server
+
+import io.github.vladimirizdinsky.nodestead.device.DriverRegistry
+import io.github.vladimirizdinsky.nodestead.server.status.statusRoutes
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.application.log
+import io.ktor.server.cio.EngineMain
+import io.ktor.server.plugins.calllogging.CallLogging
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.response.respond
+import io.ktor.server.routing.routing
+import kotlinx.serialization.json.Json
+
+fun main(args: Array<String>) = EngineMain.main(args)
+
+/** Entry point used by `application.yaml`. */
+fun Application.module() {
+    nodesteadModule(
+        config = ServerConfig.from(environment.config),
+        registry = DriverRegistry.fromClasspath(),
+    )
+}
+
+fun Application.nodesteadModule(config: ServerConfig, registry: DriverRegistry) {
+    log.info(
+        "Drivers: {} ({} devices)",
+        registry.activeProviders.joinToString { it.id },
+        registry.drivers.size,
+    )
+
+    install(ContentNegotiation) {
+        json(Json { explicitNulls = true })
+    }
+    install(CallLogging)
+    install(StatusPages) {
+        exception<Throwable> { call, cause ->
+            call.application.log.error("Unhandled error", cause)
+            call.respond(HttpStatusCode.InternalServerError)
+        }
+    }
+
+    routing {
+        statusRoutes(config)
+    }
+}
