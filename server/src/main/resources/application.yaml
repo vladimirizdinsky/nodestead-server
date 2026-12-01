@@ -1,0 +1,15 @@
+ktor:
+  deployment:
+    port: "$PORT:8080"
+  application:
+    modules:
+      - io.github.vladimirizdinsky.nodestead.server.ApplicationKt.module
+
+nodestead:
+  app:
+    minVersion: "$NODESTEAD_MIN_APP_VERSION:0.1.0"
+    latestVersion: "$NODESTEAD_LATEST_APP_VERSION:0.1.0"
+  maintenance:
+    active: "$NODESTEAD_MAINTENANCE:false"
+    message: "$NODESTEAD_MAINTENANCE_MESSAGE:"
+    until: "$NODESTEAD_MAINTENANCE_UNTIL:"

@@ -1,0 +1,70 @@
+openapi: 3.1.0
+info:
+  title: Nodestead API
+  description: |
+    API between the Nodestead app and the Nodestead server.
+    `info.version` is the **API version** (semantic versioning):
+    a breaking change requires a major version bump.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Local development (docker compose)
+paths:
+  /api/status:
+    get:
+      operationId: getStatus
+      summary: Server status and version compatibility
+      description: |
+        Public, unauthenticated endpoint. The app calls it on start and on resume
+        to decide whether to show the maintenance, force update or soft update screen.
+      tags: [status]
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+      responses:
+        '200':
+          description: Current server status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+components:
+  parameters:
+    AppVersion:
+      name: X-App-Version
+      in: header
+      required: false
+      description: Version of the calling app (e.g. `1.4.0`).
+      schema:
+        type: string
+  schemas:
+    Status:
+      type: object
+      required: [apiVersion, minAppVersion, latestAppVersion, maintenance]
+      properties:
+        apiVersion:
+          type: string
+          description: API version implemented by the server (semantic versioning).
+          examples: ['1.0.0']
+        minAppVersion:
+          type: string
+          description: Oldest app version that may use the server; older apps must update.
+          examples: ['0.1.0']
+        latestAppVersion:
+          type: string
+          description: Newest available app version (soft update hint).
+          examples: ['0.1.0']
+        maintenance:
+          $ref: '#/components/schemas/Maintenance'
+    Maintenance:
+      type: object
+      required: [active]
+      properties:
+        active:
+          type: boolean
+        message:
+          type: [string, 'null']
+          description: Optional message shown to the user.
+        until:
+          type: [string, 'null']
+          format: date-time
+          description: Optional expected end of maintenance (ISO 8601).

@@ -1,0 +1,16 @@
+package io.github.vladimirizdinsky.nodestead.device.fake
+
+import io.github.vladimirizdinsky.nodestead.device.Device
+import io.github.vladimirizdinsky.nodestead.device.DeviceDriver
+
+/** Provides a small fictional home. Used whenever no real drivers are on the classpath. */
+class FakeDeviceDriver : DeviceDriver {
+    override val id: String = "fake"
+    override val isSimulated: Boolean = true
+
+    override fun createDevices(): List<Device> = listOf(
+        FakeDevice.heater("living-room-heater", "Living room heater"),
+        FakeDevice.heater("workshop-heater", "Workshop heater"),
+        FakeDevice.switch("garden-light", "Garden light"),
+    )
+}

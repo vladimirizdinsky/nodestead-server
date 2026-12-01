@@ -1,0 +1,11 @@
+# Local development: server with fake (simulated) devices.
+#   ./gradlew :server:installDist && docker compose up --build
+services:
+  server:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      NODESTEAD_MIN_APP_VERSION: "0.1.0"
+      NODESTEAD_LATEST_APP_VERSION: "0.1.0"
+      NODESTEAD_MAINTENANCE: "false"
