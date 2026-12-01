@@ -12,7 +12,7 @@
 - Branch naming: `feat/<issue>-<slug>`, `fix/<issue>-<slug>`, `chore/<issue>-<slug>`.
 - Commits and PR titles follow **Conventional Commits**. PRs are squash-merged with the PR title as the commit message.
 - Every PR links its issue (`Closes #<number>`) and lists how it was tested.
-- Never merge without the owner's approval.
+- **Never merge.** The owner's merge is the approval. See `docs/workflow.md`.
 
 ## Privacy and security (public repository)
 - Never commit secrets, tokens, device keys, local keys, IP addresses or passwords. Device configuration and keys live **only on the Raspberry Pi**.
@@ -38,4 +38,5 @@
 
 ## Testing
 - Every change comes with tests (Ktor `testApplication` for routes, fake drivers for device logic).
-- Before opening a PR run `./gradlew build`.
+- Before opening a PR run `./gradlew build detekt`.
+- CI (`.github/workflows/ci.yml`) runs the same checks plus the API compatibility check (`./gradlew :api-contract:checkApiContract -PapiBaseSpec=<spec from main>`). Static analysis config: `config/detekt/detekt.yml`.

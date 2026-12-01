@@ -1,0 +1,11 @@
+# Overrides of detekt's default config (buildUponDefaultConfig = true).
+# ktlint rules run through detekt-formatting.
+
+style:
+  MagicNumber:
+    excludes: ['**/test/**', '**/*.gradle.kts', '**/fake-drivers/**']
+
+formatting:
+  # ktlint's import ordering differs from IntelliJ's default; the IDE does it.
+  ImportOrdering:
+    active: false

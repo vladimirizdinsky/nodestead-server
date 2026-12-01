@@ -6,6 +6,8 @@ kotlinx-coroutines = "1.11.0"
 logback = "1.6.8"
 snakeyaml = "2.7"
 jvm-target = "21"
+detekt = "1.23.8"
+openapi-diff = "2.1.7"
 
 [libraries]
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
@@ -24,10 +26,15 @@ logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "lo
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 
+detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
+
 # build-logic
+openapi-diff-core = { module = "org.openapitools.openapidiff:openapi-diff-core", version.ref = "openapi-diff" }
 kotlin-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 nodestead-kotlin-jvm = { id = "nodestead.kotlin.jvm" }
+nodestead-api-contract = { id = "nodestead.api.contract" }

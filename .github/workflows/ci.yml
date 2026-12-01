@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, test & analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build and test (incl. OpenAPI validation)
+        run: ./gradlew build
+
+      - name: Static analysis (detekt + ktlint)
+        run: ./gradlew detekt
+
+      - name: OpenAPI compatibility with ${{ github.base_ref }}
+        if: github.event_name == 'pull_request'
+        run: |
+          SPEC=api-contract/src/main/resources/openapi.yaml
+          git fetch --depth=1 origin "${{ github.base_ref }}"
+          if git show "FETCH_HEAD:$SPEC" > "$RUNNER_TEMP/base-openapi.yaml" 2>/dev/null; then
+            ./gradlew :api-contract:checkApiContract -PapiBaseSpec="$RUNNER_TEMP/base-openapi.yaml"
+          else
+            echo "No OpenAPI spec on ${{ github.base_ref }} yet – skipping compatibility check."
+          fi
+
+      - name: API changes summary
+        if: always() && github.event_name == 'pull_request'
+        run: |
+          REPORT=api-contract/build/reports/api-contract/report.md
+          if [ -f "$REPORT" ]; then cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: |
+            build/reports/
+            */build/reports/
+          retention-days: 7
+
+  pr-title:
+    name: PR title (Conventional Commits)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            chore
+            ci
+            docs
+            test
+            refactor
+            perf
+            build
