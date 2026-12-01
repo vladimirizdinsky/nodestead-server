@@ -28,7 +28,7 @@ fun Application.module() {
 fun Application.nodesteadModule(config: ServerConfig, registry: DeviceRegistry) {
     log.info(
         "Drivers: {} ({} devices)",
-        registry.activeProviders.joinToString { it.id },
+        registry.activeDrivers.joinToString { it.id },
         registry.devices.size,
     )
 

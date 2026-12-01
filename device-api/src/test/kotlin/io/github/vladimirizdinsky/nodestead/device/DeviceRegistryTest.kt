@@ -12,34 +12,34 @@ class DeviceRegistryTest {
         override suspend fun execute(command: DeviceCommand) = requireSupports(command)
     }
 
-    private class StubProvider(
+    private class StubDriver(
         override val id: String,
         override val isSimulated: Boolean,
         private vararg val deviceIds: String,
-    ) : DriverProvider {
+    ) : DeviceDriver {
         override fun createDevices() = deviceIds.map { StubDevice(it) }
     }
 
     @Test
-    fun usesSimulatedProvidersWhenNoRealOneIsPresent() {
-        val registry = DeviceRegistry(listOf(StubProvider("fake", true, "a", "b")))
-        assertEquals(listOf("fake"), registry.activeProviders.map { it.id })
+    fun usesSimulatedDriversWhenNoRealOneIsPresent() {
+        val registry = DeviceRegistry(listOf(StubDriver("fake", true, "a", "b")))
+        assertEquals(listOf("fake"), registry.activeDrivers.map { it.id })
         assertEquals(2, registry.devices.size)
     }
 
     @Test
-    fun realProvidersTakePrecedenceOverSimulated() {
+    fun realDriversTakePrecedenceOverSimulated() {
         val registry = DeviceRegistry(
-            listOf(StubProvider("fake", true, "a"), StubProvider("real", false, "x")),
+            listOf(StubDriver("fake", true, "a"), StubDriver("real", false, "x")),
         )
-        assertEquals(listOf("real"), registry.activeProviders.map { it.id })
+        assertEquals(listOf("real"), registry.activeDrivers.map { it.id })
         assertEquals(listOf(DeviceId("x")), registry.devices.map { it.descriptor.id })
     }
 
     @Test
     fun rejectsDuplicateDeviceIds() {
         assertFailsWith<IllegalArgumentException> {
-            DeviceRegistry(listOf(StubProvider("a", false, "x"), StubProvider("b", false, "x")))
+            DeviceRegistry(listOf(StubDriver("a", false, "x"), StubDriver("b", false, "x")))
         }
     }
 

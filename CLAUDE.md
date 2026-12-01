@@ -23,11 +23,11 @@
 | Module | Purpose |
 |---|---|
 | `api-contract` | `openapi.yaml` – single source of truth for the app ↔ server API. `info.version` is the API version. |
-| `device-api` | Device abstraction: `Device` (one concrete device), `DriverProvider` (driver for one kind of device, creates `Device`s), `DeviceRegistry`, device models. Generic – never brand-specific. |
+| `device-api` | Device abstraction: `Device` (one concrete device), `DeviceDriver` (driver for one kind of device, creates `Device`s), `DeviceRegistry`, device models. Generic – never brand-specific. |
 | `fake-drivers` | Simulated devices (also simulates changes made outside the server, e.g. by a remote control). |
 | `server` | Ktor (CIO) application. |
 
-- Drivers are discovered with `ServiceLoader`; real (non-simulated) providers take precedence over fake ones.
+- Drivers are discovered with `ServiceLoader`; real (non-simulated) drivers take precedence over fake ones.
 - The device is the source of truth: drivers report what the device really does.
 - `API_VERSION` in `server` must equal `info.version` in `openapi.yaml` (enforced by a test). Breaking API change ⇒ major version bump.
 - Package: `io.github.vladimirizdinsky.nodestead` (`.device`, `.server`).

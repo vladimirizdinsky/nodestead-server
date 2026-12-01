@@ -46,9 +46,9 @@ class FakeDeviceTest {
     }
 
     @Test
-    fun providerIsDiscoveredFromClasspath() {
+    fun driverIsDiscoveredFromClasspath() {
         val registry = DeviceRegistry.fromClasspath()
-        assertEquals(listOf("fake"), registry.activeProviders.map { it.id })
+        assertEquals(listOf("fake"), registry.activeDrivers.map { it.id })
         assertTrue(registry.devices.isNotEmpty())
     }
 }
