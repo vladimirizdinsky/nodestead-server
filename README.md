@@ -8,7 +8,7 @@ It exposes the API used by the [Nodestead app](https://github.com/vladimirizdins
 | Module | Purpose |
 |---|---|
 | `api-contract` | OpenAPI specification of the app ↔ server API |
-| `device-api` | Generic device abstraction (`DeviceDriver`) |
+| `device-api` | Generic device abstraction (`Device`, `DriverProvider`) |
 | `fake-drivers` | Simulated devices for development and tests |
 | `server` | Ktor application |
 

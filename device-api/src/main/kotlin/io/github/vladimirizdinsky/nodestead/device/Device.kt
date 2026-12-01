@@ -1,7 +1,7 @@
 package io.github.vladimirizdinsky.nodestead.device
 
-/** Controls one physical (or simulated) device. */
-interface DeviceDriver {
+/** One physical (or simulated) device: reads its state and sends it commands. */
+interface Device {
     val descriptor: DeviceDescriptor
 
     /** Reads the current state from the device. */
@@ -14,22 +14,8 @@ interface DeviceDriver {
     suspend fun execute(command: DeviceCommand)
 }
 
-/**
- * Creates drivers. Implementations are discovered with [java.util.ServiceLoader]
- * (`META-INF/services/io.github.vladimirizdinsky.nodestead.device.DriverProvider`).
- */
-interface DriverProvider {
-    /** Unique provider id, e.g. `fake`. */
-    val id: String
-
-    /** `true` for simulated devices; real providers take precedence over simulated ones. */
-    val isSimulated: Boolean
-
-    fun createDrivers(): List<DeviceDriver>
-}
-
 /** Checks that [command] is supported by the driver's device. */
-fun DeviceDriver.requireSupports(command: DeviceCommand) {
+fun Device.requireSupports(command: DeviceCommand) {
     if (command.requiredCapability !in descriptor.capabilities) {
         throw UnsupportedCommandException(descriptor.id, command)
     }

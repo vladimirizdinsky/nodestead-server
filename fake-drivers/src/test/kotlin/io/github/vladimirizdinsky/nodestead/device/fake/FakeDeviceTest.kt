@@ -1,7 +1,7 @@
 package io.github.vladimirizdinsky.nodestead.device.fake
 
 import io.github.vladimirizdinsky.nodestead.device.DeviceCommand
-import io.github.vladimirizdinsky.nodestead.device.DriverRegistry
+import io.github.vladimirizdinsky.nodestead.device.DeviceRegistry
 import io.github.vladimirizdinsky.nodestead.device.UnsupportedCommandException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -47,8 +47,8 @@ class FakeDeviceTest {
 
     @Test
     fun providerIsDiscoveredFromClasspath() {
-        val registry = DriverRegistry.fromClasspath()
+        val registry = DeviceRegistry.fromClasspath()
         assertEquals(listOf("fake"), registry.activeProviders.map { it.id })
-        assertTrue(registry.drivers.isNotEmpty())
+        assertTrue(registry.devices.isNotEmpty())
     }
 }

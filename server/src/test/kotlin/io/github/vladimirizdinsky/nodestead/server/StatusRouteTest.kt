@@ -1,6 +1,6 @@
 package io.github.vladimirizdinsky.nodestead.server
 
-import io.github.vladimirizdinsky.nodestead.device.DriverRegistry
+import io.github.vladimirizdinsky.nodestead.device.DeviceRegistry
 import io.github.vladimirizdinsky.nodestead.device.fake.FakeDriverProvider
 import io.github.vladimirizdinsky.nodestead.server.status.API_VERSION
 import io.github.vladimirizdinsky.nodestead.server.status.StatusResponse
@@ -25,7 +25,7 @@ class StatusRouteTest {
     )
 
     private fun ApplicationTestBuilder.setUp(config: ServerConfig) {
-        application { nodesteadModule(config, DriverRegistry(listOf(FakeDriverProvider()))) }
+        application { nodesteadModule(config, DeviceRegistry(listOf(FakeDriverProvider()))) }
     }
 
     private fun ApplicationTestBuilder.jsonClient() = createClient {

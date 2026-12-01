@@ -1,6 +1,6 @@
 package io.github.vladimirizdinsky.nodestead.server
 
-import io.github.vladimirizdinsky.nodestead.device.DriverRegistry
+import io.github.vladimirizdinsky.nodestead.device.DeviceRegistry
 import io.github.vladimirizdinsky.nodestead.server.status.statusRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -21,15 +21,15 @@ fun main(args: Array<String>) = EngineMain.main(args)
 fun Application.module() {
     nodesteadModule(
         config = ServerConfig.from(environment.config),
-        registry = DriverRegistry.fromClasspath(),
+        registry = DeviceRegistry.fromClasspath(),
     )
 }
 
-fun Application.nodesteadModule(config: ServerConfig, registry: DriverRegistry) {
+fun Application.nodesteadModule(config: ServerConfig, registry: DeviceRegistry) {
     log.info(
         "Drivers: {} ({} devices)",
         registry.activeProviders.joinToString { it.id },
-        registry.drivers.size,
+        registry.devices.size,
     )
 
     install(ContentNegotiation) {

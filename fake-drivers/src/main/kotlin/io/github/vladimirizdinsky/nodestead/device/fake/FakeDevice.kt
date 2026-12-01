@@ -3,7 +3,7 @@ package io.github.vladimirizdinsky.nodestead.device.fake
 import io.github.vladimirizdinsky.nodestead.device.Capability
 import io.github.vladimirizdinsky.nodestead.device.DeviceCommand
 import io.github.vladimirizdinsky.nodestead.device.DeviceDescriptor
-import io.github.vladimirizdinsky.nodestead.device.DeviceDriver
+import io.github.vladimirizdinsky.nodestead.device.Device
 import io.github.vladimirizdinsky.nodestead.device.DeviceId
 import io.github.vladimirizdinsky.nodestead.device.DeviceState
 import io.github.vladimirizdinsky.nodestead.device.DeviceType
@@ -18,7 +18,7 @@ import kotlinx.coroutines.sync.withLock
 class FakeDevice(
     override val descriptor: DeviceDescriptor,
     initialState: DeviceState,
-) : DeviceDriver {
+) : Device {
     private val mutex = Mutex()
     private var state: DeviceState = initialState
 
