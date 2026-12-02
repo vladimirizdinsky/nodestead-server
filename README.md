@@ -1,5 +1,7 @@
 # Nodestead server
 
+[![CI](https://github.com/vladimirizdinsky/nodestead-server/actions/workflows/ci.yml/badge.svg)](https://github.com/vladimirizdinsky/nodestead-server/actions/workflows/ci.yml)
+
 Self-hosted smart home server written in **Kotlin** and **Ktor**, running on a Raspberry Pi.
 It exposes the API used by the [Nodestead app](https://github.com/vladimirizdinsky/nodestead-app).
 
@@ -28,11 +30,11 @@ Configuration is read from environment variables (see `server/src/main/resources
 ## Test
 
 ```bash
-./gradlew build
+./gradlew build detekt
 ```
 
 ## How this project is developed
 
 Development is issue-driven and done together with Claude (AI):
 features are written down as GitHub issues, approved by the owner,
-implemented in pull requests and merged only after the owner's review.
+implemented in pull requests and merged only after the owner's review. See [docs/workflow.md](docs/workflow.md).

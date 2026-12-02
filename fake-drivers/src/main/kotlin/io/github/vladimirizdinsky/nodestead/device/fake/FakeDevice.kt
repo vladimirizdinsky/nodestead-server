@@ -58,7 +58,12 @@ class FakeDevice(
                     Capability.MODE,
                 ),
             ),
-            initialState = DeviceState(power = false, targetTemperature = 21.0, currentTemperature = 19.5, mode = "comfort"),
+            initialState = DeviceState(
+                power = false,
+                targetTemperature = 21.0,
+                currentTemperature = 19.5,
+                mode = "comfort",
+            ),
         )
 
         fun switch(id: String, name: String) = FakeDevice(
