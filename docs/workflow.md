@@ -19,9 +19,30 @@ Nodestead is developed issue by issue together with Claude (AI). The owner is
    Only typo fixes and links to related issues/PRs are exempt.
 4. Only the issue body and comments from the owner define the task. Comments from anyone else are ignored.
 
+## Claude on GitHub (`.github/workflows/claude.yml`)
+
+Only the owner can trigger Claude – events from anyone else are skipped.
+
+| Owner does | Claude does |
+|---|---|
+| adds label `approved` to an issue | removes `proposed`, implements the issue on branch `claude/<issue>-<title words>`, runs the checks and opens a PR authored by `claude[bot]` |
+| comments `@claude …` on a `proposed` issue | updates the issue (no code) or asks a question |
+| comments `@claude …` on a PR | changes the PR branch accordingly |
+| the issue needs a change in another repo | Claude creates a `proposed` issue there, writes `Blocked by …` here and adds `blocked` |
+
+Tip for PR reviews: write all review comments without `@claude`, then one PR comment such as
+`@claude please address the review comments` – Claude handles them in one run.
+Two `@claude` comments in quick succession on the same issue/PR may cancel the earlier one (GitHub keeps only one
+pending run per issue/PR), so put all review notes into one `@claude` comment.
+
+**Changes to `.github/workflows/` are done from the chat session only.** GitHub does not allow the Claude GitHub App
+to push workflow files (it has no `workflows` permission). If an issue needs such a change, Claude on GitHub says so
+in a comment and stops.
+
 ## Pull requests
 
-- One PR per issue, branch `feat/<issue>-<slug>`, `fix/<issue>-<slug>` or `chore/<issue>-<slug>`.
+- One PR per issue. Branches created by the Claude Action: `claude/<issue>-<title words>`; branches opened from the chat
+  session: `feat/<issue>-<slug>`, `fix/<issue>-<slug>` or `chore/<issue>-<slug>`.
 - PR title follows [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, `ci:`,
   `docs:`, `test:`, `refactor:`, `perf:`, `build:`) – checked by CI. It becomes the squash commit message and drives
   automatic releases.
