@@ -30,6 +30,10 @@ Only the owner can trigger Claude – events from anyone else are skipped.
 | comments `@claude …` on a PR | changes the PR branch accordingly |
 | the issue needs a change in another repo | Claude creates a `proposed` issue there, writes `Blocked by …` here and adds `blocked` |
 
+Models: the implementation runs on **Claude Opus**; it delegates smaller tasks to **Sonnet subagents** defined in
+`.claude/agents/` – `explorer` (finds relevant code), `test-runner` (runs the checks), `reviewer` (reviews the diff
+against the issue before the PR is opened). Usage counts against the owner's Claude subscription.
+
 Tip for PR reviews: write all review comments without `@claude`, then one PR comment such as
 `@claude please address the review comments` – Claude handles them in one run.
 Two `@claude` comments in quick succession on the same issue/PR may cancel the earlier one (GitHub keeps only one

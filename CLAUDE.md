@@ -11,6 +11,7 @@
 - Old projects (the previous heater server) may be used only as inspiration or a source of code **within the scope of a specific approved issue** – no bulk migration.
 - Branch naming: the Claude Action creates `claude/<issue>-<title words>`; from the chat session use `feat/<issue>-<slug>`, `fix/<issue>-<slug>`, `chore/<issue>-<slug>`.
 - On GitHub you run through `.github/workflows/claude.yml`: label `approved` → implement and open the PR yourself (`gh pr create`); `@claude` on a `proposed` issue → update the issue only, no code.
+- On GitHub the main model is Claude Opus; use the Sonnet subagents in `.claude/agents/` – `explorer` (find relevant code), `test-runner` (run the checks), `reviewer` (review the diff against the issue before opening the PR) – and check their results.
 - Files in `.github/workflows/` can be changed only from the chat session – the Claude GitHub App cannot push them. On GitHub, if an issue needs such a change, say so in a comment and stop.
 - Commits and PR titles follow **Conventional Commits**. PRs are squash-merged with the PR title as the commit message.
 - Every PR links its issue (`Closes #<number>`) and lists how it was tested.
