@@ -92,6 +92,8 @@ in a comment and stops.
 - An `epic` is only a plan and is **never labeled `approved`** – the plan is approved by approving its sub-issues.
   The Claude Action ignores `approved` on an epic; `@claude` comments on an epic still work (to discuss or update
   the plan).
+- Issues labeled `blocked` may be **approved in advance**: the Claude Action ignores `approved` on a blocked
+  issue and starts automatically once `unblock.yml` removes `blocked` and posts `@claude … please continue`.
 - When the **last sub-issue** of an epic is closed as completed, `unblock.yml` **closes the epic** automatically
   (also when the sub-issues live in other repositories).
 - Merging sub-issues does not release anything – it only updates the release PR. The owner merges the release PR
