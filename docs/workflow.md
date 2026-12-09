@@ -74,6 +74,19 @@ pending run per issue/PR), so put all review notes into one `@claude` comment.
 to push workflow files (it has no `workflows` permission). If an issue needs such a change, Claude on GitHub says so
 in a comment and stops.
 
+## Cross-repo issues and automatic unblocking
+
+- The Claude Action's own token only reaches the repository it runs in. For issues in the other Nodestead
+  repositories Claude uses `scripts/gh-cross-repo.sh`, which runs `gh` with the secret **`CROSS_REPO_TOKEN`**
+  (owner's fine-grained token: Issues read & write on the three repositories) and allows issue operations only.
+- A waiting issue always gets a comment **`Blocked by vladimirizdinsky/<repo>#<number>`** (this full form) and the
+  label `blocked`.
+- **`unblock.yml`**: when an issue is closed as completed, every open `blocked` issue in the three repositories that
+  names it is checked. If nothing else blocks it, `blocked` is removed and a comment `@claude … please continue`
+  (posted with the owner's token) lets Claude continue automatically. Otherwise only a note is added.
+- If `CROSS_REPO_TOKEN` is missing or expired, Claude starts its comment with **Action needed:** and posts the text of
+  the needed issue, and `unblock.yml` fails visibly.
+
 ## Pull requests
 
 - One PR per issue, small enough to review in one sitting (see *Issue size and epics*). Branches created by the

@@ -1,0 +1,52 @@
+name: Unblock
+
+# When an issue of this repository is closed as completed, every open issue in the Nodestead repositories
+# that waits for it ("Blocked by vladimirizdinsky/<repo>#<number>" in its body or comments) is checked:
+#  - no other blocking issue open → label `blocked` removed and Claude asked to continue (`@claude` comment)
+#  - other blocking issues still open → only a note which one was resolved
+# Uses CROSS_REPO_TOKEN (owner's fine-grained token, Issues read & write on the three repositories), so the
+# comment is posted by the owner and passes the owner-only guard of claude.yml.
+
+on:
+  issues:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  unblock:
+    if: github.event.issue.state_reason == 'completed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Unblock waiting issues
+        env:
+          GH_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+          RESOLVED: vladimirizdinsky/${{ github.event.repository.name }}#${{ github.event.issue.number }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Secret CROSS_REPO_TOKEN is missing – blocked issues are not unblocked automatically."
+            exit 1
+          fi
+          for repo in vladimirizdinsky/nodestead-app vladimirizdinsky/nodestead-server vladimirizdinsky/nodestead-drivers; do
+            for number in $(gh issue list -R "$repo" --label blocked --state open --limit 200 --json number --jq '.[].number'); do
+              text=$(gh issue view "$number" -R "$repo" --json body,comments --jq '([.body] + [.comments[].body]) | join("\n")')
+              blockers=$(grep -oE 'Blocked by vladimirizdinsky/nodestead-[a-z]+#[0-9]+' <<<"$text" | sed 's/^Blocked by //' | sort -u || true)
+              grep -qxF "$RESOLVED" <<<"$blockers" || continue
+
+              still_open=""
+              for blocker in $blockers; do
+                state=$(gh issue view "${blocker#*#}" -R "${blocker%#*}" --json state --jq .state)
+                [ "$state" = "OPEN" ] && still_open="$still_open $blocker"
+              done
+
+              if [ -z "$still_open" ]; then
+                gh issue edit "$number" -R "$repo" --remove-label blocked
+                gh issue comment "$number" -R "$repo" --body "@claude The blocking issue $RESOLVED is resolved – please continue."
+                echo "Unblocked $repo#$number"
+              else
+                gh issue comment "$number" -R "$repo" --body "The blocking issue $RESOLVED is resolved. Still waiting for:$still_open"
+                echo "$repo#$number still blocked by:$still_open"
+              fi
+            done
+          done
