@@ -87,6 +87,16 @@ in a comment and stops.
 - If `CROSS_REPO_TOKEN` is missing or expired, Claude starts its comment with **Action needed:** and posts the text of
   the needed issue, and `unblock.yml` fails visibly.
 
+## Epics
+
+- An `epic` is only a plan and is **never labeled `approved`** – the plan is approved by approving its sub-issues.
+  The Claude Action ignores `approved` on an epic; `@claude` comments on an epic still work (to discuss or update
+  the plan).
+- When the **last sub-issue** of an epic is closed as completed, `unblock.yml` **closes the epic** automatically
+  (also when the sub-issues live in other repositories).
+- Merging sub-issues does not release anything – it only updates the release PR. The owner merges the release PR
+  when he decides, typically after an epic is done.
+
 ## Pull requests
 
 - One PR per issue, small enough to review in one sitting (see *Issue size and epics*). Branches created by the

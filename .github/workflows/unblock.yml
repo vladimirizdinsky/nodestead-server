@@ -1,9 +1,12 @@
 name: Unblock
 
-# When an issue of this repository is closed as completed, every open issue in the Nodestead repositories
-# that waits for it ("Blocked by vladimirizdinsky/<repo>#<number>" in its body or comments) is checked:
-#  - no other blocking issue open → label `blocked` removed and Claude asked to continue (`@claude` comment)
-#  - other blocking issues still open → only a note which one was resolved
+# When an issue of this repository is closed as completed:
+#  1. every open issue in the Nodestead repositories that waits for it ("Blocked by vladimirizdinsky/<repo>#<number>"
+#     in its body or comments) is checked:
+#      - no other blocking issue open → label `blocked` removed and Claude asked to continue (`@claude` comment)
+#      - other blocking issues still open → only a note which one was resolved
+#  2. if the issue is a sub-issue of an epic (also in another repository) and all sub-issues of that epic are closed,
+#     the epic is closed as completed.
 # Uses CROSS_REPO_TOKEN (owner's fine-grained token, Issues read & write on the three repositories), so the
 # comment is posted by the owner and passes the owner-only guard of claude.yml.
 
@@ -18,16 +21,19 @@ jobs:
     if: github.event.issue.state_reason == 'completed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+      RESOLVED: vladimirizdinsky/${{ github.event.repository.name }}#${{ github.event.issue.number }}
     steps:
-      - name: Unblock waiting issues
-        env:
-          GH_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
-          RESOLVED: vladimirizdinsky/${{ github.event.repository.name }}#${{ github.event.issue.number }}
+      - name: Check token
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::error::Secret CROSS_REPO_TOKEN is missing – blocked issues are not unblocked automatically."
+            echo "::error::Secret CROSS_REPO_TOKEN is missing – blocked issues and epics are not handled automatically."
             exit 1
           fi
+
+      - name: Unblock waiting issues
+        run: |
           for repo in vladimirizdinsky/nodestead-app vladimirizdinsky/nodestead-server vladimirizdinsky/nodestead-drivers; do
             for number in $(gh issue list -R "$repo" --label blocked --state open --limit 200 --json number --jq '.[].number'); do
               text=$(gh issue view "$number" -R "$repo" --json body,comments --jq '([.body] + [.comments[].body]) | join("\n")')
@@ -50,3 +56,28 @@ jobs:
               fi
             done
           done
+
+      - name: Close the epic when all its sub-issues are done
+        env:
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          if ! parent=$(gh api "repos/$REPO/issues/$NUMBER/parent" 2>/dev/null); then
+            echo "$RESOLVED is not a sub-issue."
+            exit 0
+          fi
+          parent_repo=$(jq -r '.repository_url | split("/") | .[-2:] | join("/")' <<<"$parent")
+          parent_number=$(jq -r .number <<<"$parent")
+          if [ "$(jq -r .state <<<"$parent")" != "open" ]; then
+            echo "Epic $parent_repo#$parent_number is already closed."
+            exit 0
+          fi
+          open_children=$(gh api --paginate "repos/$parent_repo/issues/$parent_number/sub_issues" \
+            --jq '.[] | select(.state == "open") | "\(.repository_url | split("/") | .[-2:] | join("/"))#\(.number)"')
+          if [ -n "$open_children" ]; then
+            echo "Epic $parent_repo#$parent_number still has open sub-issues:" $open_children
+            exit 0
+          fi
+          gh issue comment "$parent_number" -R "$parent_repo" --body "All sub-issues are done (last one: $RESOLVED) – closing this epic."
+          gh issue close "$parent_number" -R "$parent_repo" --reason completed
+          echo "Closed epic $parent_repo#$parent_number"
