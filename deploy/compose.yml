@@ -1,0 +1,39 @@
+# Nodestead stack for the Raspberry Pi (see deploy/README.md).
+#   docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env up -d
+# Only the proxy publishes a port; it answers 503 (maintenance) while the server is down
+# or while the maintenance file exists.
+name: nodestead
+
+services:
+  server:
+    # Public image = simulated devices only. Override NODESTEAD_IMAGE in /etc/nodestead/.env.
+    image: ${NODESTEAD_IMAGE:-ghcr.io/vladimirizdinsky/nodestead-server:latest}
+    restart: unless-stopped
+    # Pi 3 B+ has 1 GB RAM: the JVM heap is a share of the container limit.
+    mem_limit: 384m
+    environment:
+      JAVA_OPTS: "-XX:MaxRAMPercentage=50 -XX:+UseSerialGC"
+    env_file:
+      - path: ${NODESTEAD_CONFIG_DIR:-/etc/nodestead}/nodestead.env
+        required: false
+    volumes:
+      # Device configuration and keys live only on the Pi.
+      - ${NODESTEAD_CONFIG_DIR:-/etc/nodestead}:/etc/nodestead:ro
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/api/status"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - "${NODESTEAD_PORT:-8080}:8080"
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - ${NODESTEAD_MAINTENANCE_DIR:-/var/lib/nodestead}:/maintenance:ro

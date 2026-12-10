@@ -25,6 +25,8 @@ Without them the server runs with simulated devices.
 ./gradlew :server:installDist && docker compose up --build
 ```
 
+Raspberry Pi deployment with maintenance mode: [`deploy/`](deploy/README.md).
+
 Configuration is read from environment variables (see `server/src/main/resources/application.yaml`).
 
 Released versions are available as a public Docker image (simulated devices only, `linux/arm64` and `linux/amd64`):

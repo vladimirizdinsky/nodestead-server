@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Manual test of the maintenance mode of deploy/compose.yml (needs docker, curl, jq).
+#   ./deploy/test-maintenance.sh
+# NODESTEAD_IMAGE overrides the server image (default: the public image),
+# NODESTEAD_PORT the published port (default 8080).
+set -euo pipefail
+
+cd "$(dirname "$0")"
+port="${NODESTEAD_PORT:-8080}"
+url="http://localhost:${port}/api/status"
+tmp="$(mktemp -d)"
+export NODESTEAD_MAINTENANCE_DIR="$tmp/maintenance" NODESTEAD_CONFIG_DIR="$tmp/config" NODESTEAD_PORT="$port"
+mkdir -p "$NODESTEAD_MAINTENANCE_DIR" "$NODESTEAD_CONFIG_DIR"
+compose=(docker compose -f compose.yml -p nodestead-test)
+
+cleanup() {
+  "${compose[@]}" down --remove-orphans >/dev/null 2>&1 || true
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+# Waits until $url answers with the expected status code; stores the body in $body.
+expect_status() {
+  local expected="$1" code=""
+  for _ in $(seq 1 60); do
+    code="$(curl -s -o "$tmp/body" -D "$tmp/headers" -w '%{http_code}' "$url" || true)"
+    [[ "$code" == "$expected" ]] && { body="$(cat "$tmp/body")"; return 0; }
+    sleep 1
+  done
+  fail "expected $expected from $url, got '$code'"
+}
+
+expect_maintenance() {
+  local message="$1"
+  grep -qi '^content-type: application/json' "$tmp/headers" || fail "503 is not application/json"
+  local expected
+  expected="$(jq -cn --arg m "$message" '{maintenance: {active: true, message: $m, until: null}}')"
+  [[ "$(jq -c . <<<"$body")" == "$expected" ]] || fail "unexpected body: $body (expected $expected)"
+}
+
+echo "1. stack up -> 200"
+"${compose[@]}" up -d
+expect_status 200
+
+echo "2. server stopped -> 503 with default message"
+"${compose[@]}" stop server
+expect_status 503
+expect_maintenance "The server is under maintenance, please try again shortly."
+
+echo "3. server running + maintenance file -> 503 with file content"
+"${compose[@]}" start server
+expect_status 200
+printf '  Updating "drivers" \\ back soon\n\n' >"$NODESTEAD_MAINTENANCE_DIR/maintenance"
+expect_status 503
+expect_maintenance 'Updating "drivers" \ back soon'
+
+echo "4. empty maintenance file -> 503 with default message"
+: >"$NODESTEAD_MAINTENANCE_DIR/maintenance"
+expect_status 503
+expect_maintenance "The server is under maintenance, please try again shortly."
+
+echo "5. maintenance file removed -> 200"
+rm "$NODESTEAD_MAINTENANCE_DIR/maintenance"
+expect_status 200
+
+echo "6. stack down"
+"${compose[@]}" down
+echo "PASS"
