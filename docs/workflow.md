@@ -87,6 +87,16 @@ in a comment and stops.
 - If `CROSS_REPO_TOKEN` is missing or expired, Claude starts its comment with **Action needed:** and posts the text of
   the needed issue, and `unblock.yml` fails visibly.
 
+## Merge conflicts (`.github/workflows/conflicts.yml`)
+
+- After every push to `main`, open PRs by the owner or `claude[bot]` that now have merge conflicts get **one**
+  comment (per head commit), posted with `CROSS_REPO_TOKEN`:
+  - `@claude Please resolve the merge conflicts …` → Claude merges `main` into the PR branch and pushes;
+  - PRs that change `.github/workflows/` get a note instead: the conflict is resolved from the chat session
+    (the Claude GitHub App cannot push workflow files).
+- release-please PRs are skipped (release-please updates them itself). Logic: `scripts/resolve-conflicts.sh`,
+  tested by `scripts/test-resolve-conflicts.sh`.
+
 ## Epics
 
 - An `epic` is only a plan and is **never labeled `approved`** – the plan is approved by approving its sub-issues.
