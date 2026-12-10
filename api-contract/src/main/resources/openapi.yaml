@@ -5,7 +5,13 @@ info:
     API between the Nodestead app and the Nodestead server.
     `info.version` is the **API version** (semantic versioning):
     a breaking change requires a major version bump.
-  version: 1.0.0
+
+    **Maintenance:** any `/api/*` endpoint may answer `503 Service Unavailable`
+    with a `MaintenanceStatus` body (see the `Maintenance` response) while the
+    server is unavailable (e.g. during a restart or deployment, answered by the
+    reverse proxy) or switched to maintenance manually. The app then shows the
+    maintenance screen with `maintenance.message`.
+  version: 1.1.0
 servers:
   - url: http://localhost:8080
     description: Local development (docker compose)
@@ -27,6 +33,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
+        '503':
+          $ref: '#/components/responses/Maintenance'
+          description: |
+            Maintenance. Sent by the reverse proxy while the server is unavailable
+            (e.g. during a restart or deployment) or when maintenance is switched on
+            manually. The app shows the maintenance screen with `maintenance.message`.
 components:
   parameters:
     AppVersion:
@@ -36,6 +48,24 @@ components:
       description: Version of the calling app (e.g. `1.4.0`).
       schema:
         type: string
+  responses:
+    Maintenance:
+      description: |
+        Maintenance. Sent while the server is unavailable (e.g. during a restart
+        or deployment – answered by the reverse proxy, which does not know the
+        version values of `Status`) or switched to maintenance manually.
+        The app shows the maintenance screen with `maintenance.message`.
+      headers:
+        Retry-After:
+          description: Optional hint when the app may retry (delay in seconds or an HTTP-date, RFC 9110).
+          required: false
+          schema:
+            type: string
+            examples: ['30']
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MaintenanceStatus'
   schemas:
     Status:
       type: object
@@ -44,7 +74,7 @@ components:
         apiVersion:
           type: string
           description: API version implemented by the server (semantic versioning).
-          examples: ['1.0.0']
+          examples: ['1.1.0']
         minAppVersion:
           type: string
           description: Oldest app version that may use the server; older apps must update.
@@ -53,6 +83,13 @@ components:
           type: string
           description: Newest available app version (soft update hint).
           examples: ['0.1.0']
+        maintenance:
+          $ref: '#/components/schemas/Maintenance'
+    MaintenanceStatus:
+      type: object
+      description: Body of a `503` maintenance response. `maintenance.active` is always `true`.
+      required: [maintenance]
+      properties:
         maintenance:
           $ref: '#/components/schemas/Maintenance'
     Maintenance:
