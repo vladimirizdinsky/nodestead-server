@@ -6,14 +6,14 @@ import kotlin.test.assertEquals
 
 class ServerVersionTest {
     @Test
-    fun `version comes from version txt`() {
+    fun versionComesFromVersionTxt() {
         val versionFile = File(System.getProperty("nodestead.versionFile"))
 
         assertEquals(versionFile.readText().trim(), ServerVersion.current)
     }
 
     @Test
-    fun `version is a semantic version`() {
+    fun versionIsSemantic() {
         assert(Regex("""\d+\.\d+\.\d+""").matches(ServerVersion.current)) { ServerVersion.current }
     }
 }
