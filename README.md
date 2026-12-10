@@ -27,6 +27,12 @@ Without them the server runs with simulated devices.
 
 Configuration is read from environment variables (see `server/src/main/resources/application.yaml`).
 
+Released versions are available as a public Docker image (simulated devices only, `linux/arm64` and `linux/amd64`):
+
+```bash
+docker run -p 8080:8080 ghcr.io/vladimirizdinsky/nodestead-server:latest
+```
+
 ### Real drivers
 
 Real drivers are not a build dependency. The start script adds every JAR in `<app home>/drivers` to the classpath

@@ -115,6 +115,25 @@ in a comment and stops.
   Claude never merges. Bugs found after merge become a new issue.
 - Changes needed in another repo (`nodestead-app`, `nodestead-drivers`) get their own linked issue there.
 
+## Releases (`.github/workflows/release.yml`)
+
+1. Every merge to `main` updates a **release PR** opened by release-please: new version in `version.txt` and
+   `CHANGELOG.md`, computed from the Conventional Commit titles since the last release
+   (`fix:` → patch, `feat:` → minor; before 1.0.0 a breaking change bumps the minor version).
+   `version.txt` is changed only by release-please; the server logs this version on startup.
+2. **Merging the release PR** (after CI is green) creates the tag `vX.Y.Z` and the GitHub Release.
+3. The job *Docker image* pushes the **public** image `ghcr.io/vladimirizdinsky/nodestead-server:X.Y.Z` and `:latest`
+   (`linux/arm64` + `linux/amd64`). It contains simulated devices only – never real drivers.
+4. The job *Notify nodestead-drivers* sends `repository_dispatch` `server-released` (payload `version`) to the
+   private `nodestead-drivers`, which builds the private image with real drivers on top of this one.
+
+Secrets: `RELEASE_PLEASE_TOKEN` (fine-grained PAT for this repo: Contents + Pull requests read & write – CI does not
+run on PRs created with the default token), `DRIVERS_DISPATCH_TOKEN` (fine-grained PAT for `nodestead-drivers` only:
+Contents read & write). The image is pushed with the default `GITHUB_TOKEN`.
+
+After the first release the owner makes the GHCR package `nodestead-server` **public** once
+(package settings → Change visibility).
+
 ## Repository settings (applied by the owner)
 
 **Settings → General → Pull Requests**

@@ -42,6 +42,7 @@
 - `API_VERSION` in `server` must equal `info.version` in `openapi.yaml` (enforced by a test). Breaking API change ⇒ major version bump.
 - Package: `io.github.vladimirizdinsky.nodestead` (`.device`, `.server`).
 - Versions live only in `gradle/libs.versions.toml`; shared build config in `build-logic`.
+- The **server version** lives in `version.txt` and is changed only by release-please (`release.yml`), which also publishes the public image `ghcr.io/vladimirizdinsky/nodestead-server` (simulated devices only).
 
 ## Target
 - Raspberry Pi 3 Model B+ (1 GB RAM), Raspberry Pi OS Lite 64-bit → `linux/arm64`, Java 21. Keep the server lightweight (CIO engine, no heavy frameworks). Later Raspberry Pi 5.
