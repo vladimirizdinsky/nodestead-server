@@ -12,6 +12,7 @@ build/
 # Local configuration and secrets – never commit
 *.env
 .env*
+!deploy/.env.example
 local.properties
 config/local/
 # Private driver JARs mounted for local runs (docker-compose.yml)

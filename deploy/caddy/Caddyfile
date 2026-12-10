@@ -1,0 +1,42 @@
+# Reverse proxy in front of the Nodestead server.
+# Answers 503 + MaintenanceStatus (api-contract/openapi.yaml) when
+#  - the maintenance file /maintenance/maintenance exists (message = its content, trimmed), or
+#  - the server is not reachable (restart, update, crash).
+{
+	admin off
+	auto_https off
+}
+
+(maintenance_response) {
+	header Content-Type application/json
+	header Retry-After 30
+	templates {
+		root /maintenance
+		mime application/json
+	}
+	respond 503 {
+		body `{{- $message := "" -}}
+{{- if fileExists "/maintenance" }}{{ $message = readFile "/maintenance" | trim }}{{ end -}}
+{"maintenance":{"active":true,"message":{{ default "The server is under maintenance, please try again shortly." $message | toJson }},"until":null}}
+`
+	}
+}
+
+:8080 {
+	@maintenance file {
+		root /maintenance
+		try_files /maintenance
+	}
+
+	handle @maintenance {
+		import maintenance_response
+	}
+
+	handle {
+		reverse_proxy server:8080
+	}
+
+	handle_errors 502 503 504 {
+		import maintenance_response
+	}
+}
