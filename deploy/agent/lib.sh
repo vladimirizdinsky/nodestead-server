@@ -9,10 +9,15 @@
 : "${NODESTEAD_COMPOSE_FILE:=/opt/nodestead/deploy/compose.yml}"
 : "${NODESTEAD_AGENT_HEALTH_TIMEOUT:=300}"
 : "${NODESTEAD_AGENT_HEALTH_POLL:=5}"
+: "${NODESTEAD_AGENT_APP_REPO:=vladimirizdinsky/nodestead-app}"
+: "${NODESTEAD_AGENT_APK_DIR:=/var/lib/nodestead/apk}"
+: "${NODESTEAD_AGENT_GITHUB_API:=https://api.github.com}"
 
 # Keys of the state file: digests (sha256:…), versions (display only), the image reference that was
 # pinned before the last successful deploy (rollback target) and the results of the last runs.
-STATE_KEYS=(DEPLOYED DEPLOYED_VERSION PREVIOUS_IMAGE PENDING PENDING_VERSION FAILED LAST_CHECK LAST_DEPLOY)
+# App check: ETag of the last release list, the server API version and the stored versionCode it was evaluated with.
+STATE_KEYS=(DEPLOYED DEPLOYED_VERSION PREVIOUS_IMAGE PENDING PENDING_VERSION FAILED LAST_CHECK LAST_DEPLOY
+  APP_ETAG APP_API_VERSION APP_STORED_CODE LAST_APP_CHECK)
 MAINTENANCE_BY_AGENT=0
 
 log() { printf '%s\n' "$*"; }
@@ -48,6 +53,21 @@ decide_health() {
     unhealthy | exited | dead) echo rollback ;;
     *) if ((elapsed >= timeout)); then echo rollback; else echo wait; fi ;;
   esac
+}
+
+# is_semver <version> – MAJOR.MINOR.PATCH, optionally followed by a pre-release / build suffix.
+is_semver() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+].*)?$ ]]; }
+
+# app_compatible <requiredApiVersion> <server apiVersion> – same major and required <= server
+# (MAJOR.MINOR.PATCH compared numerically, a suffix is ignored).
+app_compatible() {
+  is_semver "$1" && is_semver "$2" || return 1
+  local -a req api
+  IFS=. read -r -a req <<<"${1%%[-+]*}"
+  IFS=. read -r -a api <<<"${2%%[-+]*}"
+  ((10#${req[0]} == 10#${api[0]})) || return 1
+  ((10#${req[1]} < 10#${api[1]})) && return 0
+  ((10#${req[1]} == 10#${api[1]} && 10#${req[2]} <= 10#${api[2]}))
 }
 
 # ---- State -----------------------------------------------------------------------------------
@@ -154,6 +174,20 @@ server_health() {
   docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null ||
     echo missing
 }
+
+# GET /api/status of the server container itself (the proxy may answer 503 during maintenance).
+server_status() { compose exec -T server curl -fsS --max-time 10 http://localhost:8080/api/status 2>/dev/null; }
+
+# ---- GitHub access (public, no token; stubbed in the tests) ----------------------------------
+
+# github_get <url> <etag> <body file> <header file> → HTTP status code (000 when not reachable)
+github_get() {
+  local -a args=(-sS --max-time 30 -o "$3" -D "$4" -w '%{http_code}' -H 'Accept: application/vnd.github+json')
+  if [[ -n "$2" ]]; then args+=(-H "If-None-Match: $2"); fi
+  curl "${args[@]}" "$1" 2>/dev/null || true
+}
+# download <url> <file> – follows the redirect of release assets
+download() { curl -fsSL --max-time 600 --retry 2 -o "$2" "$1"; }
 
 # Waits for the compose healthcheck of the server container (not the proxy, which answers 503).
 wait_healthy() {
@@ -262,6 +296,150 @@ cmd_deploy() {
   return 1
 }
 
+# ---- App releases (APK served by the server, see deploy/README.md) -------------------------
+
+# app_field <release.json> <field> → value, empty when missing
+app_field() { jq -r --arg f "$2" '.[$f] // empty | tostring' "$1" 2>/dev/null || true; }
+
+# Installs a downloaded release (release.json + APK) in the APK directory after checking the SHA-256.
+app_install() {
+  local release="$1" url="$2" apk_tmp json_tmp sha
+  apk_tmp="$(mktemp "$NODESTEAD_AGENT_APK_DIR/.nodestead.apk.XXXXXX")"
+  if ! download "$url" "$apk_tmp"; then
+    rm -f "$apk_tmp"
+    err "download of $url failed"
+    return 1
+  fi
+  sha="$(sha256sum "$apk_tmp" | cut -d' ' -f1)"
+  if [[ "$sha" != "$(app_field "$release" sha256 | tr '[:upper:]' '[:lower:]')" ]]; then
+    rm -f "$apk_tmp"
+    err "SHA-256 of $url does not match release.json, discarded"
+    return 2
+  fi
+  json_tmp="$(mktemp "$NODESTEAD_AGENT_APK_DIR/.release.json.XXXXXX")"
+  cp "$release" "$json_tmp"
+  chmod 644 "$apk_tmp" "$json_tmp"
+  mv "$apk_tmp" "$NODESTEAD_AGENT_APK_DIR/nodestead.apk"
+  mv "$json_tmp" "$NODESTEAD_AGENT_APK_DIR/release.json"
+}
+
+cmd_check_app() {
+  local work rc=0
+  work="$(mktemp -d)"
+  check_app_in "$work" || rc=$?
+  rm -rf "$work"
+  return "$rc"
+}
+
+# check_app_in <work dir> – the app check; downloads go to the work dir and then into the APK directory.
+check_app_in() {
+  local work="$1" api stored stored_code stored_ok=0 etag code new_etag i count name json_url apk_url apk
+  local release code_i required result=""
+  state_load
+  api="$(server_status | jq -r '.apiVersion // empty' 2>/dev/null || true)"
+  if ! is_semver "$api"; then
+    log "server not reachable, app check skipped"
+    LAST_APP_CHECK="$(now) skipped: server not reachable"
+    state_save
+    return 0
+  fi
+  mkdir -p "$NODESTEAD_AGENT_APK_DIR"
+  stored="$NODESTEAD_AGENT_APK_DIR/release.json"
+  stored_code=""
+  if [[ -f "$stored" && -f "$NODESTEAD_AGENT_APK_DIR/nodestead.apk" ]]; then
+    stored_code="$(app_field "$stored" versionCode)"
+    [[ "$stored_code" =~ ^[0-9]+$ ]] || stored_code=0
+    if app_compatible "$(app_field "$stored" requiredApiVersion)" "$api"; then stored_ok=1; fi
+  fi
+  # The ETag is only valid for the API version and the stored APK the list was evaluated with.
+  etag=""
+  if [[ "$APP_API_VERSION" == "$api" && "$APP_STORED_CODE" == "$stored_code" ]] && { ((stored_ok)) || [[ -z "$stored_code" ]]; }; then
+    etag="$APP_ETAG"
+  fi
+
+  code="$(github_get "$NODESTEAD_AGENT_GITHUB_API/repos/$NODESTEAD_AGENT_APP_REPO/releases?per_page=30" \
+    "$etag" "$work/releases" "$work/headers")"
+  case "$code" in
+    304)
+      log "app releases unchanged"
+      LAST_APP_CHECK="$(now) unchanged"
+      state_save
+      return 0 ;;
+    200) ;;
+    *)
+      err "cannot list the releases of $NODESTEAD_AGENT_APP_REPO (HTTP $code)"
+      LAST_APP_CHECK="$(now) error: GitHub not reachable (HTTP $code)"
+      state_save
+      return 1 ;;
+  esac
+  new_etag="$(sed -n 's/^[Ee][Tt][Aa][Gg]:[[:space:]]*//p' "$work/headers" | tr -d '\r' | tail -n 1)"
+
+  # Published releases with a release.json, newest first.
+  if ! jq -c '[.[] | select((.draft | not) and (.prerelease | not))
+          | select(any(.assets[]; .name == "release.json"))] | sort_by(.published_at) | reverse | .[]' \
+    "$work/releases" >"$work/list" 2>/dev/null; then
+    err "invalid release list of $NODESTEAD_AGENT_APP_REPO"
+    LAST_APP_CHECK="$(now) error: invalid release list"
+    state_save
+    return 1
+  fi
+  count="$(wc -l <"$work/list")"
+  for ((i = 1; i <= count; i++)); do
+    name="$(sed -n "${i}p" "$work/list" | jq -r '.tag_name')"
+    json_url="$(sed -n "${i}p" "$work/list" | jq -r '.assets[] | select(.name == "release.json") | .browser_download_url')"
+    release="$work/release-$i.json"
+    if ! download "$json_url" "$release"; then
+      err "download of release.json of $name failed"
+      LAST_APP_CHECK="$(now) error: download of release.json of $name failed"
+      state_save
+      return 1
+    fi
+    code_i="$(app_field "$release" versionCode)"
+    required="$(app_field "$release" requiredApiVersion)"
+    apk="$(app_field "$release" apk)"
+    if [[ ! "$code_i" =~ ^[0-9]+$ || -z "$apk" || -z "$(app_field "$release" sha256)" ]]; then
+      log "release $name: invalid release.json, skipped"
+      continue
+    fi
+    # Releases up to the stored one are known already (only while the stored APK is still compatible).
+    if ((stored_ok && code_i <= stored_code)); then break; fi
+    if ! app_compatible "$required" "$api"; then
+      log "release $name (versionCode $code_i) requires API $required, server has $api: skipped"
+      continue
+    fi
+    apk_url="$(sed -n "${i}p" "$work/list" | jq -r --arg a "$apk" '.assets[] | select(.name == $a) | .browser_download_url')"
+    if [[ -z "$apk_url" ]]; then
+      log "release $name has no asset $apk, skipped"
+      continue
+    fi
+    log "release $name (versionCode $code_i) is compatible with API $api, downloading $apk"
+    if ! app_install "$release" "$apk_url"; then
+      LAST_APP_CHECK="$(now) error: $apk of $name not stored (download or SHA-256 check failed)"
+      state_save
+      return 1
+    fi
+    result="stored $(app_field "$release" versionName) (versionCode $code_i)"
+    stored_code="$code_i"
+    break
+  done
+
+  if [[ -z "$result" ]]; then
+    if [[ -n "$stored_code" ]] && ((!stored_ok)); then
+      result="removed $(app_field "$stored" versionName) (no compatible release for API $api)"
+      rm -f "$NODESTEAD_AGENT_APK_DIR/nodestead.apk" "$stored"
+      stored_code=""
+    elif [[ -n "$stored_code" ]]; then
+      result="up to date"
+    else
+      stored_code=""
+      result="no compatible release for API $api"
+    fi
+  fi
+  log "app check: $result"
+  APP_ETAG="$new_etag" APP_API_VERSION="$api" APP_STORED_CODE="$stored_code" LAST_APP_CHECK="$(now) $result"
+  state_save
+}
+
 describe() { if [[ -z "$1" ]]; then echo none; else echo "$1 (version ${2:-unknown})"; fi; }
 
 cmd_status() {
@@ -273,4 +451,13 @@ cmd_status() {
   printf 'failed:      %s\n' "${FAILED:-none}"
   printf 'last check:  %s\n' "${LAST_CHECK:-never}"
   printf 'last deploy: %s\n' "${LAST_DEPLOY:-never}"
+  printf 'app:         %s\n' "$(app_describe)"
+  printf 'last app check: %s\n' "${LAST_APP_CHECK:-never}"
+}
+
+app_describe() {
+  local json="$NODESTEAD_AGENT_APK_DIR/release.json"
+  if [[ ! -f "$json" ]]; then echo none; return 0; fi
+  printf '%s (versionCode %s, requires API %s)\n' "$(app_field "$json" versionName)" \
+    "$(app_field "$json" versionCode)" "$(app_field "$json" requiredApiVersion)"
 }

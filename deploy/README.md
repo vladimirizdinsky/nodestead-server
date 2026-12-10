@@ -61,12 +61,27 @@ connects to the Pi.
   previous image again and waits for it to become healthy. It remembers the failed digest and doesn't deploy it again
   until `latest` changes.
 - The previous image is kept for rollback. Older images of the repository are removed.
+- **check-app** (every 10 minutes, `nodestead-agent-app.timer`) keeps the newest `nodestead-app` APK that the running
+  server supports in `/var/lib/nodestead/apk/` (`NODESTEAD_AGENT_APK_DIR`):
+  1. reads `apiVersion` from `GET /api/status` of the server container itself (the proxy may answer 503). If the
+     server is not reachable, the run is skipped.
+  2. lists the releases of `vladimirizdinsky/nodestead-app` (`NODESTEAD_AGENT_APP_REPO`) via the public GitHub API, no
+     token. The request is conditional (`ETag` in the agent state), so unchanged releases cost one `304` and no
+     downloads. Drafts and pre-releases are skipped.
+  3. newest first, downloads `release.json` of each release newer than the stored one (by `versionCode`) and stops at
+     the first **compatible** one: same API major version and `requiredApiVersion` ≤ server `apiVersion`.
+  4. downloads its APK (`apk`), verifies the SHA-256 (`sha256`) and moves `nodestead.apk` and the unchanged
+     `release.json` into place. An APK with a wrong SHA-256 is discarded and the stored APK stays.
+  5. if the server API version changed (e.g. after a rollback) and the stored APK is no longer compatible, it is
+     replaced by the newest compatible release or removed.
+
+  `nodestead-agent check-now` runs check and check-app.
 - State (deployed / previous / pending / failed digest, last results) is kept in `/var/lib/nodestead/agent/state`.
   Logs go to the journal: `journalctl -u 'nodestead-agent-*'`.
 
 ### Setup on the Pi
 
-Requires `docker buildx` (included in Docker CE as `docker-buildx-plugin`) and `flock` (util-linux).
+Requires `docker buildx` (included in Docker CE as `docker-buildx-plugin`), `flock` (util-linux), `curl` and `jq`.
 
 1. Create a GHCR read token: a **classic** personal access token with only the `read:packages` scope (GHCR does not
    accept fine-grained tokens). The agent runs as root, so log in as root:
@@ -76,7 +91,7 @@ Requires `docker buildx` (included in Docker CE as `docker-buildx-plugin`) and `
    ```
 
 2. Install the agent, its systemd units and `/etc/nodestead/agent.env` (from `agent/agent.env.example`; the compose file
-   path is set to this checkout). Then enable both timers:
+   path is set to this checkout). Then enable the timers:
 
    ```bash
    sudo ./deploy/agent/install.sh
@@ -88,7 +103,7 @@ Requires `docker buildx` (included in Docker CE as `docker-buildx-plugin`) and `
 
    ```bash
    sudo nodestead-agent check-now
-   sudo nodestead-agent status       # deployed and pending digest + version, last check/deploy result
+   sudo nodestead-agent status       # deployed and pending digest + version, stored app, last results
    sudo nodestead-agent deploy-now   # optional: deploy the pending image now instead of at 03:00
    ```
 
@@ -102,8 +117,8 @@ It uses temporary directories for the maintenance file and the configuration; se
 NODESTEAD_IMAGE=nodestead-server:local ./deploy/test-maintenance.sh   # e.g. an image built from this repo
 ```
 
-The decision logic of the update agent is tested with [bats](https://github.com/bats-core/bats-core) (docker and the
-registry are stubbed, no Pi needed):
+The decision logic of the update agent is tested with [bats](https://github.com/bats-core/bats-core) (docker, the
+registry, the GitHub API, downloads and the server status are stubbed, no Pi needed):
 
 ```bash
 bats deploy/agent/test

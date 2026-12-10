@@ -1,0 +1,9 @@
+[Unit]
+Description=Nodestead update agent: check for a new app release every 10 minutes
+
+[Timer]
+OnCalendar=*:0/10
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
