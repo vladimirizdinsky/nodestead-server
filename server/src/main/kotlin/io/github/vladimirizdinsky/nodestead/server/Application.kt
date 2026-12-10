@@ -1,6 +1,10 @@
 package io.github.vladimirizdinsky.nodestead.server
 
 import io.github.vladimirizdinsky.nodestead.device.DeviceRegistry
+import io.github.vladimirizdinsky.nodestead.server.downloads.AppDownloads
+import io.github.vladimirizdinsky.nodestead.server.downloads.PeerAddress
+import io.github.vladimirizdinsky.nodestead.server.downloads.connectionPeerAddress
+import io.github.vladimirizdinsky.nodestead.server.downloads.downloadRoutes
 import io.github.vladimirizdinsky.nodestead.server.status.statusRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -25,7 +29,11 @@ fun Application.module() {
     )
 }
 
-fun Application.nodesteadModule(config: ServerConfig, registry: DeviceRegistry) {
+internal fun Application.nodesteadModule(
+    config: ServerConfig,
+    registry: DeviceRegistry,
+    peerAddress: PeerAddress = connectionPeerAddress,
+) {
     log.info("Nodestead server {}", ServerVersion.current)
     log.info(
         "Drivers: {} ({} devices)",
@@ -44,7 +52,9 @@ fun Application.nodesteadModule(config: ServerConfig, registry: DeviceRegistry) 
         }
     }
 
+    val downloads = AppDownloads(config.appDownloadDir)
     routing {
-        statusRoutes(config)
+        statusRoutes(config, downloads)
+        downloadRoutes(downloads, peerAddress)
     }
 }

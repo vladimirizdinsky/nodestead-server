@@ -10,7 +10,8 @@ port="${NODESTEAD_PORT:-8080}"
 url="http://localhost:${port}/api/status"
 tmp="$(mktemp -d)"
 export NODESTEAD_MAINTENANCE_DIR="$tmp/maintenance" NODESTEAD_CONFIG_DIR="$tmp/config" NODESTEAD_PORT="$port"
-mkdir -p "$NODESTEAD_MAINTENANCE_DIR" "$NODESTEAD_CONFIG_DIR"
+export NODESTEAD_APK_DIR="$tmp/apk"
+mkdir -p "$NODESTEAD_MAINTENANCE_DIR" "$NODESTEAD_CONFIG_DIR" "$NODESTEAD_APK_DIR"
 compose=(docker compose -f compose.yml -p nodestead-test)
 
 cleanup() {
@@ -21,15 +22,16 @@ trap cleanup EXIT
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-# Waits until $url answers with the expected status code; stores the body in $body.
+# Waits until $url (or the URL given as second argument) answers with the expected status code;
+# stores the body in $body.
 expect_status() {
-  local expected="$1" code=""
+  local expected="$1" target="${2:-$url}" code=""
   for _ in $(seq 1 60); do
-    code="$(curl -s -o "$tmp/body" -D "$tmp/headers" -w '%{http_code}' "$url" || true)"
+    code="$(curl -s -o "$tmp/body" -D "$tmp/headers" -w '%{http_code}' "$target" || true)"
     [[ "$code" == "$expected" ]] && { body="$(cat "$tmp/body")"; return 0; }
     sleep 1
   done
-  fail "expected $expected from $url, got '$code'"
+  fail "expected $expected from $target, got '$code'"
 }
 
 expect_maintenance() {
@@ -43,6 +45,10 @@ expect_maintenance() {
 echo "1. stack up -> 200"
 "${compose[@]}" up -d
 expect_status 200
+
+echo "1a. /downloads/app through the proxy from localhost (private) -> 200, no app yet"
+expect_status 200 "http://localhost:${port}/downloads/app"
+grep -q "No app available yet" <<<"$body" || fail "unexpected download page: $body"
 
 echo "2. server stopped -> 503 with default message"
 "${compose[@]}" stop server
