@@ -86,7 +86,6 @@ Requires `docker buildx` (included in Docker CE as `docker-buildx-plugin`) and `
    `nodestead-home`, the image with drivers). The first deploy replaces any `NODESTEAD_IMAGE` in `.env`, e.g. the public
    default image.
 
-
    ```bash
    sudo nodestead-agent check-now
    sudo nodestead-agent status       # deployed and pending digest + version, last check/deploy result
