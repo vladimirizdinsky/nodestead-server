@@ -14,6 +14,8 @@ build/
 .env*
 local.properties
 config/local/
+# Private driver JARs mounted for local runs (docker-compose.yml)
+/drivers/
 *.key
 *.pem
 

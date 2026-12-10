@@ -14,7 +14,7 @@ It exposes the API used by the [Nodestead app](https://github.com/vladimirizdins
 | `fake-drivers` | Simulated devices for development and tests |
 | `server` | Ktor application |
 
-Real device drivers live in a separate private repository and are picked up automatically when present on the classpath.
+Real device drivers live in a separate private repository and are picked up automatically when present on the classpath (see [Real drivers](#real-drivers)).
 Without them the server runs with simulated devices.
 
 ## Run locally
@@ -26,6 +26,21 @@ Without them the server runs with simulated devices.
 ```
 
 Configuration is read from environment variables (see `server/src/main/resources/application.yaml`).
+
+### Real drivers
+
+Real drivers are not a build dependency. The start script adds every JAR in `<app home>/drivers` to the classpath
+(`/opt/nodestead/drivers` in the Docker image), and the drivers are found with `ServiceLoader`.
+To use them, mount a local directory that holds the driver JARs:
+
+```bash
+docker run -p 8080:8080 -v /path/to/drivers:/opt/nodestead/drivers:ro <image>
+```
+
+The JARs must be readable by the container user (uid 10001).
+If the directory is empty or no volume is mounted, the server runs with simulated devices.
+The startup log names the drivers in use, e.g. `Drivers: fake (3 devices)`.
+A private image can also add the JARs as one extra layer on top of the public image (`COPY *.jar /opt/nodestead/drivers/`).
 
 ## Test
 
