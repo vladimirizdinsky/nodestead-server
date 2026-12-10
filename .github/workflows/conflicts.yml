@@ -1,0 +1,43 @@
+name: Conflicts
+
+# After every push to main, open PRs (by the owner or claude[bot]) that now have merge conflicts get one comment:
+# "@claude Please resolve the merge conflicts …" – or, for PRs changing .github/workflows/, a note that the conflict
+# must be resolved from the chat session. The comment is posted with CROSS_REPO_TOKEN (the owner's token), so it
+# passes the owner-only guard of claude.yml. Logic: scripts/resolve-conflicts.sh.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: conflicts
+  cancel-in-progress: true
+
+jobs:
+  conflicts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check token
+        env:
+          COMMENT_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+        run: |
+          if [ -z "$COMMENT_TOKEN" ]; then
+            echo "::error::Secret CROSS_REPO_TOKEN is missing."
+            exit 1
+          fi
+
+      - name: Ask Claude to resolve conflicts
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          COMMENT_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+        run: ./scripts/resolve-conflicts.sh
