@@ -7,7 +7,7 @@ import io.ktor.server.routing.get
 import kotlinx.serialization.Serializable
 
 /** API version implemented by this server. Must match `info.version` in `api-contract/openapi.yaml`. */
-const val API_VERSION = "1.0.0"
+const val API_VERSION = "1.1.0"
 
 @Serializable
 data class StatusResponse(

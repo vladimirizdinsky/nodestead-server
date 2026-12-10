@@ -56,11 +56,34 @@ class StatusRouteTest {
 
     @Test
     fun apiVersionMatchesOpenApiContract() {
-        val stream = checkNotNull(javaClass.classLoader.getResourceAsStream("openapi.yaml"))
-        val spec: Map<String, Any> = stream.use { Yaml().load(it) }
-
-        @Suppress("UNCHECKED_CAST")
-        val info = spec["info"] as Map<String, Any>
-        assertEquals(info["version"], API_VERSION)
+        assertEquals(loadSpec().child("info")["version"], API_VERSION)
     }
+
+    @Test
+    fun contractDefinesMaintenanceResponseForStatus() {
+        val spec = loadSpec()
+        val responses = spec.child("paths").child("/api/status").child("get").child("responses")
+        assertEquals("#/components/responses/Maintenance", responses.child("503")["\$ref"])
+
+        val maintenance = spec.child("components").child("responses").child("Maintenance")
+        val schema = maintenance.child("content").child("application/json").child("schema")
+        assertEquals("#/components/schemas/MaintenanceStatus", schema["\$ref"])
+        assertTrue(maintenance.child("headers").containsKey("Retry-After"))
+
+        val maintenanceStatus = spec.child("components").child("schemas").child("MaintenanceStatus")
+        assertEquals(listOf("maintenance"), maintenanceStatus["required"])
+        assertEquals(
+            "#/components/schemas/Maintenance",
+            maintenanceStatus.child("properties").child("maintenance")["\$ref"],
+        )
+    }
+
+    private fun loadSpec(): Map<String, Any> {
+        val stream = checkNotNull(javaClass.classLoader.getResourceAsStream("openapi.yaml"))
+        return stream.use { Yaml().load(it) }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun Map<String, Any>.child(key: String): Map<String, Any> =
+        checkNotNull(this[key]) { "missing key '$key'" } as Map<String, Any>
 }
