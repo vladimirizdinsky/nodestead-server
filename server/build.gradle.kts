@@ -53,6 +53,7 @@ dependencies {
     implementation(libs.ktor.server.status.pages)
     implementation(libs.ktor.server.call.logging)
     implementation(libs.ktor.server.config.yaml)
+    implementation(libs.ktor.server.html.builder)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.logback.classic)
 

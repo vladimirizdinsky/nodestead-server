@@ -21,6 +21,25 @@ docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env up -d
   server at `/etc/nodestead`. Never commit its content.
 - Both services restart automatically (`restart: unless-stopped`); the server has a healthcheck on `/api/status`.
 
+## App download
+
+The server offers the Nodestead app (APK) to browsers in the home network at `http://<pi>:8080/downloads/app`.
+
+- The update agent writes the app release to `/var/lib/nodestead/apk` (directory: `NODESTEAD_APK_DIR`), mounted
+  read-only into the server: `release.json` (`versionName`, `versionCode`, `requiredApiVersion`, `apk`, `sha256`,
+  `signed`) and `nodestead.apk`. Both are replaced atomically; either may be missing. The server reads the directory
+  from `nodestead.app.downloadDir` (env `NODESTEAD_APP_DOWNLOAD_DIR`, default `/var/lib/nodestead/apk`).
+- `/downloads/app` shows the version and a link to `/downloads/nodestead.apk` (downloaded as
+  `nodestead-<versionName>.apk`). The app is offered only if `release.json` is readable, the APK exists and the app is
+  compatible with the server (same API major version, `requiredApiVersion` ≤ the server's API version); otherwise the
+  page says "No app available yet" and the APK answers `404`.
+- `GET /api/status` reports this `versionName` as `latestAppVersion`; without a compatible release it falls back to
+  `NODESTEAD_LATEST_APP_VERSION`.
+- **Local network only:** `/downloads/*` answers `403` to clients outside the private ranges (`10.0.0.0/8`,
+  `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`, `fd00::/8`, `::1`). Caddy checks the connecting address
+  (`remote_ip private_ranges`); the server checks again and trusts the last `X-Forwarded-For` entry only when the direct
+  peer (the proxy) is private.
+
 ## Maintenance
 
 While in maintenance, the proxy answers every request (incl. `GET /api/status`) with `503`, `Retry-After: 30` and a
@@ -109,8 +128,9 @@ Requires `docker buildx` (included in Docker CE as `docker-buildx-plugin`), `flo
 
 ## Test
 
-`test-maintenance.sh` (needs `docker`, `curl`, `jq`) starts the stack, checks both triggers and stops it again.
-It uses temporary directories for the maintenance file and the configuration; set `NODESTEAD_PORT` if port 8080 is taken.
+`test-maintenance.sh` (needs `docker`, `curl`, `jq`) starts the stack, checks both maintenance triggers and the download
+page through the proxy, and stops it again.
+It uses temporary directories for the maintenance file, the configuration and the app release; set `NODESTEAD_PORT` if port 8080 is taken.
 
 ```bash
 ./deploy/test-maintenance.sh
