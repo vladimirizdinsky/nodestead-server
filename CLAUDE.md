@@ -48,5 +48,6 @@
 
 ## Testing
 - Every change comes with tests (Ktor `testApplication` for routes, fake drivers for device logic).
+- Test function names use **camelCase** (e.g. `fun statusReturnsVersions()`), never backtick names with spaces – they are not supported on all Kotlin targets and we keep one style everywhere.
 - Before opening a PR run `./gradlew build detekt`.
 - CI (`.github/workflows/ci.yml`) runs the same checks plus the API compatibility check (`./gradlew :api-contract:checkApiContract -PapiBaseSpec=<spec from main>`). Static analysis config: `config/detekt/detekt.yml`.
