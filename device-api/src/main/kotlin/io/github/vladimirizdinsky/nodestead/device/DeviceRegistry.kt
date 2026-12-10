@@ -21,7 +21,10 @@ class DeviceRegistry(drivers: List<DeviceDriver>) {
     fun find(id: DeviceId): Device? = devices.firstOrNull { it.descriptor.id == id }
 
     companion object {
-        fun fromClasspath(): DeviceRegistry =
-            DeviceRegistry(ServiceLoader.load(DeviceDriver::class.java).toList())
+        /** Loads all drivers registered via [ServiceLoader] that are visible to [classLoader]. */
+        fun fromClasspath(
+            classLoader: ClassLoader = Thread.currentThread().contextClassLoader,
+        ): DeviceRegistry =
+            DeviceRegistry(ServiceLoader.load(DeviceDriver::class.java, classLoader).toList())
     }
 }

@@ -6,6 +6,9 @@ FROM eclipse-temurin:21-jre
 RUN useradd --system --create-home --uid 10001 nodestead
 WORKDIR /opt/nodestead
 COPY server/build/install/nodestead-server/ ./
+# Real drivers: mount a directory with driver JARs here (or add them in a derived image).
+# Empty directory = simulated (fake) devices.
+RUN mkdir -p /opt/nodestead/drivers
 
 USER nodestead
 EXPOSE 8080
