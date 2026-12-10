@@ -25,6 +25,23 @@ tasks.test {
     systemProperty("nodestead.versionFile", rootProject.file("version.txt").absolutePath)
 }
 
+// Real drivers (private) are dropped as JARs into `<app home>/drivers` – `/opt/nodestead/drivers` in the
+// Docker image. The JVM expands the `*` wildcard to all JARs there; an empty or missing directory is ignored.
+tasks.startScripts {
+    doLast {
+        val scripts = this as CreateStartScripts
+        mapOf(
+            scripts.unixScript to (Regex("(?m)^CLASSPATH=.*$") to ":\$APP_HOME/drivers/*"),
+            scripts.windowsScript to (Regex("(?m)^set CLASSPATH=.*$") to ";%APP_HOME%\\drivers\\*"),
+        ).forEach { (script, change) ->
+            val (line, entry) = change
+            val text = script.readText()
+            val match = checkNotNull(line.find(text)) { "No classpath line in start script ${script.name}" }
+            script.writeText(text.replaceRange(match.range, match.value + entry))
+        }
+    }
+}
+
 dependencies {
     implementation(projects.deviceApi)
     // Fake devices are always on the classpath; real drivers (private) take precedence when present.
@@ -44,4 +61,10 @@ dependencies {
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.content.negotiation)
     testImplementation(libs.snakeyaml)
+}
+
+tasks.test {
+    // DriversDirectoryTest checks the generated start scripts.
+    inputs.files(tasks.startScripts).withPropertyName("startScripts")
+    systemProperty("nodestead.startScriptsDir", layout.buildDirectory.dir("scripts").get().asFile.absolutePath)
 }
