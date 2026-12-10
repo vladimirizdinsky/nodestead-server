@@ -29,8 +29,8 @@ object LocalNetwork {
         }
     }
 
-    private val ipv4 = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
-    private val ipv6 = Regex("""^[0-9a-fA-F:.]+$""")
+    private val ipv4Regex = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
+    private val ipv6Regex = Regex("""^[0-9a-fA-F:.]+$""")
 
     /**
      * The client address: the last `X-Forwarded-For` entry if the direct [peer] is itself private (the proxy),
@@ -52,8 +52,8 @@ object LocalNetwork {
     private fun parseLiteral(address: String): InetAddress? {
         val text = address.trim().removePrefix("[").removeSuffix("]").substringBefore('%')
         val isLiteral = when {
-            ipv4.matches(text) -> text.split('.').all { it.toInt() <= MAX_OCTET }
-            ':' in text -> ipv6.matches(text)
+            ipv4Regex.matches(text) -> text.split('.').all { it.toInt() <= MAX_OCTET }
+            ':' in text -> ipv6Regex.matches(text)
             else -> false
         }
         if (!isLiteral) return null

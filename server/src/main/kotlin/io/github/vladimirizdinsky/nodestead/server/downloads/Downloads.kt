@@ -5,6 +5,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.html.respondHtml
 import io.ktor.server.http.content.LocalPathContent
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -12,6 +13,15 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
+import kotlinx.html.HTML
+import kotlinx.html.a
+import kotlinx.html.body
+import kotlinx.html.h1
+import kotlinx.html.head
+import kotlinx.html.lang
+import kotlinx.html.meta
+import kotlinx.html.p
+import kotlinx.html.title
 
 val ApkContentType = ContentType("application", "vnd.android.package-archive")
 
@@ -39,7 +49,8 @@ fun Route.downloadRoutes(downloads: AppDownloads, peerAddress: PeerAddress = con
         install(localNetworkOnly(peerAddress))
 
         get("/app") {
-            call.respondText(downloadPage(downloads.availableApp()), ContentType.Text.Html)
+            val release = downloads.availableApp()
+            call.respondHtml { downloadPage(release) }
         }
 
         get("/${AppDownloads.APK_FILE}") {
@@ -62,40 +73,21 @@ fun Route.downloadRoutes(downloads: AppDownloads, peerAddress: PeerAddress = con
 
 private fun safeFileNamePart(value: String): String = value.replace(Regex("[^A-Za-z0-9._+-]"), "_")
 
-private fun downloadPage(release: AppRelease?): String {
-    val content = if (release == null) {
-        "<p>No app available yet.</p>"
-    } else {
-        """
-        <p>Version ${escapeHtml(release.versionName)}</p>
-        <p><a href="/downloads/${AppDownloads.APK_FILE}">Download the app (APK)</a></p>
-        """.trimIndent()
+/** The download page; kotlinx.html escapes all text, including the version name from `release.json`. */
+private fun HTML.downloadPage(release: AppRelease?) {
+    lang = "en"
+    head {
+        meta(charset = "utf-8")
+        meta(name = "viewport", content = "width=device-width, initial-scale=1")
+        title("Nodestead app")
     }
-    return """
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Nodestead app</title>
-        </head>
-        <body>
-        <h1>Nodestead app</h1>
-        $content
-        </body>
-        </html>
-    """.trimIndent() + "\n"
-}
-
-private fun escapeHtml(value: String): String = buildString {
-    value.forEach {
-        when (it) {
-            '&' -> append("&amp;")
-            '<' -> append("&lt;")
-            '>' -> append("&gt;")
-            '"' -> append("&quot;")
-            '\'' -> append("&#39;")
-            else -> append(it)
+    body {
+        h1 { +"Nodestead app" }
+        if (release == null) {
+            p { +"No app available yet." }
+        } else {
+            p { +"Version ${release.versionName}" }
+            p { a(href = "/downloads/${AppDownloads.APK_FILE}") { +"Download the app (APK)" } }
         }
     }
 }
