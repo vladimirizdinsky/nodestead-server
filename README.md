@@ -27,6 +27,12 @@ Without them the server runs with simulated devices.
 
 Configuration is read from environment variables (see `server/src/main/resources/application.yaml`).
 
+Released versions are available as a public Docker image (simulated devices only, `linux/arm64` and `linux/amd64`):
+
+```bash
+docker run -p 8080:8080 ghcr.io/vladimirizdinsky/nodestead-server:latest
+```
+
 ## Test
 
 ```bash

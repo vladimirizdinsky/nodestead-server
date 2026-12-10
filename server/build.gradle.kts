@@ -9,6 +9,22 @@ application {
     applicationName = "nodestead-server"
 }
 
+// The server version lives in version.txt (changed only by release-please) and is baked into the jar.
+val versionFile = rootProject.layout.projectDirectory.file("version.txt")
+val serverVersion = providers.fileContents(versionFile).asText.map { it.trim() }
+
+tasks.processResources {
+    val versionValue = serverVersion
+    inputs.property("version", versionValue)
+    filesMatching("nodestead-version.properties") {
+        expand("version" to versionValue.get())
+    }
+}
+
+tasks.test {
+    systemProperty("nodestead.versionFile", rootProject.file("version.txt").absolutePath)
+}
+
 dependencies {
     implementation(projects.deviceApi)
     // Fake devices are always on the classpath; real drivers (private) take precedence when present.

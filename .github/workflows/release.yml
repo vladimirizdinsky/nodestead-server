@@ -1,0 +1,96 @@
+name: Release
+
+# release-please keeps a release PR (version bump in version.txt + CHANGELOG.md) up to date.
+# Merging that PR creates the tag and the GitHub Release; then:
+#   image    – builds the public image ghcr.io/vladimirizdinsky/nodestead-server:<version> + :latest
+#              (linux/arm64 for the Raspberry Pi, linux/amd64 for development), fake devices only
+#   dispatch – tells nodestead-drivers (private) to build the image with real drivers on top of it
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  IMAGE: ghcr.io/vladimirizdinsky/nodestead-server
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          # A PAT (not GITHUB_TOKEN) so that CI runs on the release PR.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  image:
+    name: Docker image
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build the server distribution
+        run: ./gradlew :server:installDist
+
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64,linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ needs.release-please.outputs.version }}
+            ${{ env.IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.release-please.outputs.version }}
+            org.opencontainers.image.description=Nodestead server (simulated devices only)
+
+  dispatch:
+    name: Notify nodestead-drivers
+    needs: [release-please, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Send server-released
+        env:
+          GH_TOKEN: ${{ secrets.DRIVERS_DISPATCH_TOKEN }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          gh api repos/vladimirizdinsky/nodestead-drivers/dispatches \
+            -f event_type=server-released \
+            -f "client_payload[version]=$VERSION"
