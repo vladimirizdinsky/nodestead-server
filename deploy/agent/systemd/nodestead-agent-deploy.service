@@ -6,4 +6,6 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+# Includes up to 15 min waiting for the lock and up to 2 x 5 min health checks.
+TimeoutStartSec=45min
 ExecStart=/usr/local/bin/nodestead-agent deploy

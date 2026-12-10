@@ -87,7 +87,7 @@ env_get() {
 # env_set <key> <value> – replaces the key in place (or appends it); an empty value removes it.
 env_set() {
   local key="$1" value="$2" line done=0 tmp="$NODESTEAD_ENV_FILE.tmp"
-  touch "$NODESTEAD_ENV_FILE"
+  (umask 077 && touch "$NODESTEAD_ENV_FILE" && : >"$tmp")
   while IFS= read -r line || [[ -n "$line" ]]; do
     if [[ "$line" == "$key="* ]]; then
       if ((done == 0)) && [[ -n "$value" ]]; then printf '%s=%s\n' "$key" "$value"; fi
@@ -190,15 +190,19 @@ cmd_check() {
   fi
   decision="$(decide_check "$latest" "$deployed" "$PENDING" "$FAILED")"
   case "$decision" in
-    up-to-date)
+    up-to-date | failed)
+      # latest went back to an image that is deployed or failed: an older pending image is stale.
       if [[ -n "$PENDING" ]]; then
-        log "latest is the deployed image again, dropping pending $PENDING"
+        log "latest is $latest again, dropping pending $PENDING"
         drop_image "$PENDING"
         PENDING="" PENDING_VERSION=""
       fi
-      log "up to date: $latest" ;;
+      if [[ "$decision" == failed ]]; then
+        log "latest $latest failed the health check before, not deploying it until latest changes"
+      else
+        log "up to date: $latest"
+      fi ;;
     pending) log "already pulled, deploy pending: $latest (version $PENDING_VERSION)" ;;
-    failed) log "latest $latest failed the health check before, not deploying it until latest changes" ;;
     pull)
       log "new image $latest, pulling"
       if ! image_pull "$NODESTEAD_AGENT_REPO@$latest"; then

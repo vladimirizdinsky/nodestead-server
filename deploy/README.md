@@ -82,7 +82,10 @@ Requires `docker buildx` (included in Docker CE as `docker-buildx-plugin`) and `
    sudo ./deploy/agent/install.sh
    ```
 
-3. Check `/etc/nodestead/agent.env` (`NODESTEAD_AGENT_REPO` is the watched repository) and run a first check:
+3. Check `/etc/nodestead/agent.env` and run a first check. `NODESTEAD_AGENT_REPO` is the watched repository (default
+   `nodestead-home`, the image with drivers). The first deploy replaces any `NODESTEAD_IMAGE` in `.env`, e.g. the public
+   default image.
+
 
    ```bash
    sudo nodestead-agent check-now

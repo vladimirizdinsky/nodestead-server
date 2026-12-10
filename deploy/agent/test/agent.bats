@@ -164,6 +164,43 @@ setup() {
   grep -qx "pull $REPO@$NEWER" "$CALLS"
 }
 
+@test "stalePendingImageIsDroppedWhenLatestGoesBackToAFailedDigest" {
+  BROKEN="$NEW"
+  cmd_check
+  run cmd_deploy
+  LATEST="$NEWER"
+  cmd_check
+  LATEST="$NEW"
+  cmd_check
+  state_load
+  [ -z "$PENDING" ]
+  grep -qx "remove $REPO@$NEWER" "$CALLS"
+  run cmd_deploy
+  [ "$output" = "nothing to deploy" ]
+}
+
+@test "firstDeployWithoutPinRollsBackToTheDefaultImage" {
+  env_set NODESTEAD_IMAGE ""
+  BROKEN="$OLD"
+  LATEST="$OLD"
+  cmd_check
+  run cmd_deploy
+  [ "$status" -eq 1 ]
+  grep -qx "up $REPO@$OLD maintenance=on" "$CALLS"
+  grep -qx "up  maintenance=on" "$CALLS"
+  run grep -q '^NODESTEAD_IMAGE=' "$NODESTEAD_ENV_FILE"
+  [ "$status" -ne 0 ]
+  [ "$(env_get NODESTEAD_PORT)" = 8080 ]
+}
+
+@test "envSetKeepsOtherLinesAndRemovesDuplicates" {
+  printf '# comment\nNODESTEAD_IMAGE=a\nNODESTEAD_PORT=8080\nNODESTEAD_IMAGE=b' >"$NODESTEAD_ENV_FILE"
+  env_set NODESTEAD_IMAGE c
+  [ "$(cat "$NODESTEAD_ENV_FILE")" = "$(printf '# comment\nNODESTEAD_IMAGE=c\nNODESTEAD_PORT=8080')" ]
+  env_set NEW_KEY "x y"
+  [ "$(env_get NEW_KEY)" = "x y" ]
+}
+
 @test "statusShowsDeployedAndPendingDigestAndVersion" {
   cmd_check
   run "$BATS_TEST_DIRNAME/../nodestead-agent" status
