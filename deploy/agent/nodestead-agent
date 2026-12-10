@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Nodestead update agent (see deploy/README.md). Pull-based: the Pi asks GHCR, GitHub never reaches the Pi.
+#   nodestead-agent check | check-now     pull nodestead-home:latest when its digest changed
+#   nodestead-agent deploy | deploy-now   deploy the pulled image (health check, rollback on failure)
+#   nodestead-agent status                deployed / pending digest and version, last results
+# Settings: /etc/nodestead/agent.env (NODESTEAD_AGENT_CONFIG), see agent.env.example.
+set -euo pipefail
+
+config="${NODESTEAD_AGENT_CONFIG:-/etc/nodestead/agent.env}"
+if [[ -f "$config" ]]; then
+  set -a
+  # shellcheck source=/dev/null
+  source "$config"
+  set +a
+fi
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+# Never leave the maintenance switch on if a deploy stops unexpectedly.
+trap maintenance_cleanup EXIT
+
+# Check and deploy never run at the same time.
+with_lock() {
+  mkdir -p "$NODESTEAD_AGENT_STATE_DIR"
+  exec 9>"$NODESTEAD_AGENT_STATE_DIR/lock"
+  flock -w 900 9 || { err "another agent run is still active"; exit 1; }
+  "$@"
+}
+
+case "${1:-}" in
+  check | check-now) with_lock cmd_check ;;
+  deploy | deploy-now) with_lock cmd_deploy ;;
+  status) cmd_status ;;
+  *)
+    echo "usage: nodestead-agent check-now | deploy-now | status" >&2
+    exit 2 ;;
+esac
