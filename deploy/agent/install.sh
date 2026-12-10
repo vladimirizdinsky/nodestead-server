@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 compose_file="$(cd "$here/.." && pwd)/compose.yml"
 lib_dir=/usr/local/lib/nodestead-agent
 
-install -d "$lib_dir" /etc/nodestead /var/lib/nodestead/agent
+install -d "$lib_dir" /etc/nodestead /var/lib/nodestead/agent /var/lib/nodestead/apk
 install -m 755 "$here/nodestead-agent" "$lib_dir/nodestead-agent"
 install -m 644 "$here/lib.sh" "$lib_dir/lib.sh"
 ln -sf "$lib_dir/nodestead-agent" /usr/local/bin/nodestead-agent
@@ -16,5 +16,5 @@ if [[ ! -f /etc/nodestead/agent.env ]]; then
   echo "created /etc/nodestead/agent.env (compose file: $compose_file)"
 fi
 systemctl daemon-reload
-systemctl enable --now nodestead-agent-check.timer nodestead-agent-deploy.timer
+systemctl enable --now nodestead-agent-check.timer nodestead-agent-deploy.timer nodestead-agent-app.timer
 systemctl list-timers 'nodestead-agent-*'

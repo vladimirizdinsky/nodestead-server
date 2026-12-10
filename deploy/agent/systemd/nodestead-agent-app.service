@@ -1,0 +1,11 @@
+[Unit]
+Description=Nodestead update agent: store the newest compatible app APK
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Includes up to 15 min waiting for the lock (a running deploy) and the APK download.
+TimeoutStartSec=30min
+ExecStart=/usr/local/bin/nodestead-agent check-app
