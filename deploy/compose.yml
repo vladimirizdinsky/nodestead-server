@@ -19,6 +19,8 @@ services:
     volumes:
       # Device configuration and keys live only on the Pi.
       - ${NODESTEAD_CONFIG_DIR:-/etc/nodestead}:/etc/nodestead:ro
+      # App release (release.json + nodestead.apk) written by the update agent, offered at /downloads/app.
+      - ${NODESTEAD_APK_DIR:-/var/lib/nodestead/apk}:/var/lib/nodestead/apk:ro
     expose:
       - "8080"
     healthcheck:

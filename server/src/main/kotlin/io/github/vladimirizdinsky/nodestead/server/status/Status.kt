@@ -1,6 +1,7 @@
 package io.github.vladimirizdinsky.nodestead.server.status
 
 import io.github.vladimirizdinsky.nodestead.server.ServerConfig
+import io.github.vladimirizdinsky.nodestead.server.downloads.AppDownloads
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -24,13 +25,17 @@ data class MaintenanceResponse(
     val until: String? = null,
 )
 
-fun Route.statusRoutes(config: ServerConfig) {
+/**
+ * `latestAppVersion` is the `versionName` of a compatible `release.json` in the download directory,
+ * falling back to `nodestead.app.latestVersion` from the configuration.
+ */
+fun Route.statusRoutes(config: ServerConfig, downloads: AppDownloads) {
     get("/api/status") {
         call.respond(
             StatusResponse(
                 apiVersion = API_VERSION,
                 minAppVersion = config.minAppVersion,
-                latestAppVersion = config.latestAppVersion,
+                latestAppVersion = downloads.compatibleRelease()?.versionName ?: config.latestAppVersion,
                 maintenance = MaintenanceResponse(
                     active = config.maintenance.active,
                     message = config.maintenance.message,

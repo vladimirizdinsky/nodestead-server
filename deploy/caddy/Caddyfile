@@ -2,6 +2,8 @@
 # Answers 503 + MaintenanceStatus (api-contract/openapi.yaml) when
 #  - the maintenance file /maintenance/maintenance exists (message = its content, trimmed), or
 #  - the server is not reachable (restart, update, crash).
+# The app download pages (/downloads/*) answer 403 to clients outside the local network
+# (the server checks this again).
 {
 	admin off
 	auto_https off
@@ -23,6 +25,15 @@
 }
 
 :8080 {
+	@external {
+		path /downloads/*
+		not remote_ip private_ranges
+	}
+
+	handle @external {
+		respond "Downloads are available only in the local network." 403
+	}
+
 	@maintenance file {
 		root /maintenance
 		try_files /maintenance
