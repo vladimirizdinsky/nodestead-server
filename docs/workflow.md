@@ -97,6 +97,16 @@ in a comment and stops.
 - release-please PRs are skipped (release-please updates them itself). Logic: `scripts/resolve-conflicts.sh`,
   tested by `scripts/test-resolve-conflicts.sh`.
 
+## CI failures (`.github/workflows/ci-failure.yml`)
+
+- When CI fails on a PR by the owner or `claude[bot]`, the failed jobs are **re-run once** and the handler waits for
+  the result – transient failures (network, `429` from Maven Central, runner problems) end here without a comment.
+- If the rerun fails too, the PR gets **one** comment per head commit, posted with `CROSS_REPO_TOKEN`:
+  - `@claude CI failed – please look at the failing job (<link>) and fix it.` → Claude fixes it on the PR branch;
+  - PRs that change `.github/workflows/` get a note instead: fix it from the chat session;
+  - release-please PRs get a note that the problem is on `main`.
+- Logic: `scripts/handle-ci-failure.sh`, tested by `scripts/test-handle-ci-failure.sh`.
+
 ## Epics
 
 - An `epic` is only a plan and is **never labeled `approved`** – the plan is approved by approving its sub-issues.
