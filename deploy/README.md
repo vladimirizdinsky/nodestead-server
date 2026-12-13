@@ -1,5 +1,7 @@
 # Raspberry Pi deployment
 
+Step-by-step setup of a fresh Pi: [docs/raspberry-pi.md](../docs/raspberry-pi.md). This file is the technical reference.
+
 `compose.yml` runs the Nodestead server behind a small [Caddy](https://caddyserver.com/) reverse proxy.
 Only the proxy publishes a port (default `8080`). Memory limits fit a Raspberry Pi 3 B+ (1 GB RAM):
 server `384m` (JVM heap 50 % of it), proxy `64m`.
