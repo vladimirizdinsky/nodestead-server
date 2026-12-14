@@ -9,6 +9,8 @@ data class ServerConfig(
     val maintenance: MaintenanceConfig,
     /** Directory with the app's `release.json` and `nodestead.apk`, written by the update agent. */
     val appDownloadDir: Path = Path.of(DEFAULT_APP_DOWNLOAD_DIR),
+    /** Directory with the server's own state (e.g. `users.json`). */
+    val dataDir: Path = Path.of(DEFAULT_DATA_DIR),
 ) {
     data class MaintenanceConfig(
         val active: Boolean,
@@ -18,6 +20,7 @@ data class ServerConfig(
 
     companion object {
         const val DEFAULT_APP_DOWNLOAD_DIR = "/var/lib/nodestead/apk"
+        const val DEFAULT_DATA_DIR = "/var/lib/nodestead"
 
         fun from(config: ApplicationConfig): ServerConfig = ServerConfig(
             minAppVersion = config.property("nodestead.app.minVersion").getString(),
@@ -30,6 +33,9 @@ data class ServerConfig(
             appDownloadDir = Path.of(
                 config.propertyOrNull("nodestead.app.downloadDir")?.getString()?.ifBlank { null }
                     ?: DEFAULT_APP_DOWNLOAD_DIR,
+            ),
+            dataDir = Path.of(
+                config.propertyOrNull("nodestead.dataDir")?.getString()?.ifBlank { null } ?: DEFAULT_DATA_DIR,
             ),
         )
     }
