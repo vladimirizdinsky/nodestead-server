@@ -11,7 +11,8 @@ server `384m` (JVM heap 50 % of it), proxy `64m`.
 Requires Docker Compose 2.24 or newer (optional `env_file`).
 
 ```bash
-sudo mkdir -p /etc/nodestead /var/lib/nodestead
+sudo mkdir -p /etc/nodestead /var/lib/nodestead/proxy
+sudo install -d -o 10001 -m 700 /var/lib/nodestead/data   # server data, owned by the server user (uid 10001)
 sudo cp deploy/.env.example /etc/nodestead/.env                    # compose variables, e.g. NODESTEAD_IMAGE
 sudo cp deploy/nodestead.env.example /etc/nodestead/nodestead.env  # server environment
 docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env up -d
@@ -21,6 +22,17 @@ docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env up -d
   `ghcr.io/vladimirizdinsky/nodestead-server:latest` runs simulated devices only.
 - `/etc/nodestead/` holds the configuration and device keys. It exists only on the Pi and is mounted read-only into the
   server at `/etc/nodestead`. Never commit its content.
+- `/var/lib/nodestead/data/` (`NODESTEAD_DATA_DIR`) holds the server's own state: `users.json` (users, hashed
+  invitation codes and device tokens). It is mounted read-write into the **server only** at `/var/lib/nodestead/data`
+  (server setting `nodestead.dataDir`, env `NODESTEAD_DATA_DIR`, default `/var/lib/nodestead/data`) and survives
+  container updates. The server runs as uid `10001`, so the host directory must be owned by it (mode `700`) – created by
+  the `install -d` line above or by `deploy/agent/install.sh`. If Docker created it first (owned by root), fix it with
+  `sudo chown 10001 /var/lib/nodestead/data && sudo chmod 700 /var/lib/nodestead/data`.
+- `/var/lib/nodestead/proxy/` (`NODESTEAD_MAINTENANCE_DIR`) holds only the maintenance switch and is the only host
+  directory mounted into the proxy, so the proxy never sees the server data.
+- **Upgrading an existing Pi:** older setups used `NODESTEAD_MAINTENANCE_DIR=/var/lib/nodestead`. Change it in
+  `/etc/nodestead/.env` to `/var/lib/nodestead/proxy`, create the two directories as above and run
+  `docker compose … up -d` again.
 - Both services restart automatically (`restart: unless-stopped`); the server has a healthcheck on `/api/status`.
 
 ## App download
@@ -54,12 +66,12 @@ While in maintenance, the proxy answers every request (incl. `GET /api/status`) 
 There are two triggers:
 
 1. **Server not reachable** – restart, update or crash of the `server` container. The default message is used.
-2. **Manual switch** – the file `/var/lib/nodestead/maintenance` exists (directory: `NODESTEAD_MAINTENANCE_DIR`).
+2. **Manual switch** – the file `/var/lib/nodestead/proxy/maintenance` exists (directory: `NODESTEAD_MAINTENANCE_DIR`).
    Its content (trimmed) is the `message`; an empty file gives the default message. The server keeps running.
 
    ```bash
-   echo "Updating drivers, back in 5 minutes" | sudo tee /var/lib/nodestead/maintenance
-   sudo rm /var/lib/nodestead/maintenance   # end maintenance
+   echo "Updating drivers, back in 5 minutes" | sudo tee /var/lib/nodestead/proxy/maintenance
+   sudo rm /var/lib/nodestead/proxy/maintenance   # end maintenance
    ```
 
 ## Update agent

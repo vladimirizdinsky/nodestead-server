@@ -6,7 +6,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 compose_file="$(cd "$here/.." && pwd)/compose.yml"
 lib_dir=/usr/local/lib/nodestead-agent
 
-install -d "$lib_dir" /etc/nodestead /var/lib/nodestead/agent /var/lib/nodestead/apk
+install -d "$lib_dir" /etc/nodestead /var/lib/nodestead/agent /var/lib/nodestead/apk /var/lib/nodestead/proxy
+# Server data (users.json): writable only by the server user of the image (uid 10001).
+install -d -o 10001 -m 700 /var/lib/nodestead/data
 install -m 755 "$here/nodestead-agent" "$lib_dir/nodestead-agent"
 install -m 644 "$here/lib.sh" "$lib_dir/lib.sh"
 ln -sf "$lib_dir/nodestead-agent" /usr/local/bin/nodestead-agent

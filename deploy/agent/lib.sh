@@ -134,7 +134,7 @@ deployed_digest() {
 maintenance_file() {
   local dir
   dir="$(env_get NODESTEAD_MAINTENANCE_DIR)"
-  echo "${dir:-/var/lib/nodestead}/maintenance"
+  echo "${dir:-/var/lib/nodestead/proxy}/maintenance"
 }
 
 maintenance_on() {
