@@ -10,8 +10,9 @@ port="${NODESTEAD_PORT:-8080}"
 url="http://localhost:${port}/api/status"
 tmp="$(mktemp -d)"
 export NODESTEAD_MAINTENANCE_DIR="$tmp/maintenance" NODESTEAD_CONFIG_DIR="$tmp/config" NODESTEAD_PORT="$port"
-export NODESTEAD_APK_DIR="$tmp/apk"
-mkdir -p "$NODESTEAD_MAINTENANCE_DIR" "$NODESTEAD_CONFIG_DIR" "$NODESTEAD_APK_DIR"
+export NODESTEAD_APK_DIR="$tmp/apk" NODESTEAD_DATA_DIR="$tmp/data"
+mkdir -p "$NODESTEAD_MAINTENANCE_DIR" "$NODESTEAD_CONFIG_DIR" "$NODESTEAD_APK_DIR" "$NODESTEAD_DATA_DIR"
+chmod 777 "$NODESTEAD_DATA_DIR"   # writable for the server user (uid 10001)
 compose=(docker compose -f compose.yml -p nodestead-test)
 
 cleanup() {

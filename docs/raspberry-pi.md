@@ -82,7 +82,8 @@ sudo git clone https://github.com/vladimirizdinsky/nodestead-server.git /opt/nod
 ## 5. Create the configuration in `/etc/nodestead/`
 
 ```bash
-sudo mkdir -p /etc/nodestead /var/lib/nodestead
+sudo mkdir -p /etc/nodestead /var/lib/nodestead/proxy
+sudo install -d -o 10001 -m 700 /var/lib/nodestead/data   # server data, owned by the server user (uid 10001)
 sudo cp /opt/nodestead/deploy/.env.example /etc/nodestead/.env
 sudo cp /opt/nodestead/deploy/nodestead.env.example /etc/nodestead/nodestead.env
 sudo chmod 600 /etc/nodestead/.env /etc/nodestead/nodestead.env
@@ -93,9 +94,10 @@ sudo chmod 600 /etc/nodestead/.env /etc/nodestead/nodestead.env
   ```ini
   NODESTEAD_IMAGE=ghcr.io/vladimirizdinsky/nodestead-server:latest
   NODESTEAD_PORT=8080
-  NODESTEAD_MAINTENANCE_DIR=/var/lib/nodestead
+  NODESTEAD_MAINTENANCE_DIR=/var/lib/nodestead/proxy
   NODESTEAD_CONFIG_DIR=/etc/nodestead
   NODESTEAD_APK_DIR=/var/lib/nodestead/apk
+  NODESTEAD_DATA_DIR=/var/lib/nodestead/data
   ```
 
   `NODESTEAD_IMAGE` is managed by the update agent after the first deploy – don't edit it by hand except for a manual
@@ -242,8 +244,8 @@ release yet (see `app:` in `nodestead-agent status`). The page is not available 
 While maintenance is on, the app shows the message and the server keeps running.
 
 ```bash
-echo "Changing the configuration, back in 10 minutes" | sudo tee /var/lib/nodestead/maintenance   # on
-sudo rm /var/lib/nodestead/maintenance                                                            # off
+echo "Changing the configuration, back in 10 minutes" | sudo tee /var/lib/nodestead/proxy/maintenance   # on
+sudo rm /var/lib/nodestead/proxy/maintenance                                                            # off
 ```
 
 An automatic deploy also switches maintenance off when it finishes, so don't leave maintenance on over 03:00 if a deploy
@@ -267,11 +269,11 @@ To go back by hand to the previous image (e.g. the new version is healthy but mi
 
 ```bash
 sudo nodestead-agent status                      # note the "previous:" image
-echo "Rolling back, back in a few minutes" | sudo tee /var/lib/nodestead/maintenance
+echo "Rolling back, back in a few minutes" | sudo tee /var/lib/nodestead/proxy/maintenance
 sudo nano /etc/nodestead/.env                    # set NODESTEAD_IMAGE=<the previous image>
 sudo docker compose -f /opt/nodestead/deploy/compose.yml --env-file /etc/nodestead/.env up -d server
 sudo docker compose -f /opt/nodestead/deploy/compose.yml --env-file /etc/nodestead/.env ps   # wait for "healthy"
-sudo rm /var/lib/nodestead/maintenance
+sudo rm /var/lib/nodestead/proxy/maintenance
 sudo nodestead-agent check-now                   # keep the app compatible with the restored server
 ```
 

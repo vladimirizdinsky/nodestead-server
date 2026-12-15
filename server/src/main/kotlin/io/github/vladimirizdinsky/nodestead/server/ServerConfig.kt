@@ -20,7 +20,7 @@ data class ServerConfig(
 
     companion object {
         const val DEFAULT_APP_DOWNLOAD_DIR = "/var/lib/nodestead/apk"
-        const val DEFAULT_DATA_DIR = "/var/lib/nodestead"
+        const val DEFAULT_DATA_DIR = "/var/lib/nodestead/data"
 
         fun from(config: ApplicationConfig): ServerConfig = ServerConfig(
             minAppVersion = config.property("nodestead.app.minVersion").getString(),

@@ -169,13 +169,43 @@ class UserStoreTest {
     }
 
     @Test
-    fun tokensAreNotStoredInPlainText() {
+    fun secretsAreNotStoredInPlainText() {
         val store = store()
-        val result = store.redeemOk(store.createInvitation(Role.USER).code, "Alice")
+        val invitation = store.createInvitation(Role.USER)
+        val result = store.redeemOk(invitation.code, "Alice")
 
         val content = dir.resolve(UserStore.FILE_NAME).readText()
         assertFalse(result.token in content)
         assertTrue(UserStore.hash(result.token) in content)
+        assertFalse(invitation.code in content)
+        assertTrue(UserStore.hash(invitation.code) in content)
+    }
+
+    @Test
+    fun expiredUnredeemedInvitationsArePurgedInListUsers() {
+        val store = store()
+        val alice = store.redeemOk(store.createInvitation(Role.USER, Duration.ofMinutes(15)).code, "Alice")
+        val expired = store.createInvitation(Role.VISITOR, Duration.ofMinutes(15))
+        val pending = store.createInvitation(Role.VISITOR, Duration.ofHours(1))
+        clock.advance(Duration.ofMinutes(15))
+
+        assertEquals(setOf(alice.user.id, pending.userId), store.listUsers().map { it.id }.toSet())
+        assertFalse(expired.userId in dir.resolve(UserStore.FILE_NAME).readText())
+        assertEquals(Redemption.Failure(Redemption.Reason.UNKNOWN_CODE), store.redeem(expired.code, "Eve"))
+        assertEquals(alice.user, store.authenticate(alice.token))
+    }
+
+    @Test
+    fun expiredUnredeemedInvitationsArePurgedOnWrite() {
+        val first = store()
+        val expired = first.createInvitation(Role.VISITOR, Duration.ofMinutes(15))
+        clock.advance(Duration.ofMinutes(15))
+        val fresh = first.createInvitation(Role.USER)
+
+        val content = dir.resolve(UserStore.FILE_NAME).readText()
+        assertFalse(expired.userId in content)
+        assertTrue(fresh.userId in content)
+        assertEquals(listOf(fresh.userId), store().listUsers().map { it.id })
     }
 
     @Test
@@ -230,7 +260,7 @@ class UserStoreTest {
         val base = arrayOf("nodestead.app.minVersion" to "0.1.0", "nodestead.app.latestVersion" to "0.1.0")
         val configured = MapApplicationConfig(*base, "nodestead.dataDir" to dir.toString())
         assertEquals(dir, ServerConfig.from(configured).dataDir)
-        assertEquals(Path.of("/var/lib/nodestead"), ServerConfig.from(MapApplicationConfig(*base)).dataDir)
+        assertEquals(Path.of("/var/lib/nodestead/data"), ServerConfig.from(MapApplicationConfig(*base)).dataDir)
     }
 
     private class MutableClock(private var now: Instant) : Clock() {

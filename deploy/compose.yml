@@ -21,6 +21,9 @@ services:
       - ${NODESTEAD_CONFIG_DIR:-/etc/nodestead}:/etc/nodestead:ro
       # App release (release.json + nodestead.apk) written by the update agent, offered at /downloads/app.
       - ${NODESTEAD_APK_DIR:-/var/lib/nodestead/apk}:/var/lib/nodestead/apk:ro
+      # Server state (users.json with users, hashed invitation codes and device tokens). Read-write and only here;
+      # the host directory must be owned by uid 10001 (the server user in the image), see deploy/README.md.
+      - ${NODESTEAD_DATA_DIR:-/var/lib/nodestead/data}:/var/lib/nodestead/data
     expose:
       - "8080"
     healthcheck:
@@ -38,4 +41,5 @@ services:
       - "${NODESTEAD_PORT:-8080}:8080"
     volumes:
       - ./caddy:/etc/caddy:ro
-      - ${NODESTEAD_MAINTENANCE_DIR:-/var/lib/nodestead}:/maintenance:ro
+      # Only the directory with the maintenance switch – never the server data.
+      - ${NODESTEAD_MAINTENANCE_DIR:-/var/lib/nodestead/proxy}:/maintenance:ro
