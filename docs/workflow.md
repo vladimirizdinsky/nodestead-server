@@ -107,6 +107,14 @@ in a comment and stops.
   - release-please PRs get a note that the problem is on `main`.
 - Logic: `scripts/handle-ci-failure.sh`, tested by `scripts/test-handle-ci-failure.sh`.
 
+## Auto-merge guard (`.github/workflows/auto-merge-guard.yml`)
+
+- Enable auto-merge only after reviewing the **latest** commit of the PR.
+- When new commits are pushed to a PR with auto-merge enabled (by `claude[bot]`, release-please or yourself),
+  auto-merge is **disabled** and the PR gets a comment – review the new changes and enable it again.
+  (GitHub itself keeps auto-merge enabled for pushes by anyone with write access.)
+- Logic: `scripts/disable-auto-merge.sh`, tested by `scripts/test-disable-auto-merge.sh`.
+
 ## Epics
 
 - An `epic` is only a plan and is **never labeled `approved`** – the plan is approved by approving its sub-issues.
