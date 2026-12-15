@@ -6,6 +6,9 @@ import io.github.vladimirizdinsky.nodestead.server.downloads.PeerAddress
 import io.github.vladimirizdinsky.nodestead.server.downloads.connectionPeerAddress
 import io.github.vladimirizdinsky.nodestead.server.downloads.downloadRoutes
 import io.github.vladimirizdinsky.nodestead.server.status.statusRoutes
+import io.github.vladimirizdinsky.nodestead.server.users.UserStore
+import io.github.vladimirizdinsky.nodestead.server.users.installUserAuth
+import io.github.vladimirizdinsky.nodestead.server.users.userRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -33,6 +36,7 @@ internal fun Application.nodesteadModule(
     config: ServerConfig,
     registry: DeviceRegistry,
     peerAddress: PeerAddress = connectionPeerAddress,
+    userStore: UserStore = UserStore(config.dataDir),
 ) {
     log.info("Nodestead server {}", ServerVersion.current)
     log.info(
@@ -52,9 +56,12 @@ internal fun Application.nodesteadModule(
         }
     }
 
+    installUserAuth(userStore, peerAddress)
+
     val downloads = AppDownloads(config.appDownloadDir)
     routing {
         statusRoutes(config, downloads)
         downloadRoutes(downloads, peerAddress)
+        userRoutes(userStore)
     }
 }
