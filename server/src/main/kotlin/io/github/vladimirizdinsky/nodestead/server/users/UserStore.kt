@@ -2,18 +2,9 @@ package io.github.vladimirizdinsky.nodestead.server.users
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.IOException
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
-import java.nio.file.StandardOpenOption.READ
-import java.nio.file.StandardOpenOption.WRITE
-import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Clock
@@ -127,7 +118,8 @@ class UserStore(
 
     private fun update(newData: StoreData) {
         val purged = purgeExpired(newData)
-        write(purged)
+        // In memory only after the write succeeded.
+        DurableFile.write(file, json.encodeToString(purged).toByteArray())
         data = purged
     }
 
@@ -135,45 +127,6 @@ class UserStore(
         json.decodeFromString<StoreData>(Files.readString(file))
     } catch (_: NoSuchFileException) {
         StoreData()
-    }
-
-    private fun write(newData: StoreData) {
-        val dir = file.toAbsolutePath().parent
-        Files.createDirectories(dir)
-        val temp = Files.createTempFile(dir, "$FILE_NAME.", ".tmp")
-        try {
-            restrictToOwner(temp)
-            FileChannel.open(temp, WRITE).use { channel ->
-                val buffer = ByteBuffer.wrap(json.encodeToString(newData).toByteArray())
-                while (buffer.hasRemaining()) channel.write(buffer)
-                // Content on disk before the move, so a power cut never leaves an empty or truncated file.
-                channel.force(true)
-            }
-            try {
-                Files.move(temp, file, ATOMIC_MOVE, REPLACE_EXISTING)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temp, file, REPLACE_EXISTING)
-            }
-            syncDirectory(dir)
-        } finally {
-            Files.deleteIfExists(temp)
-        }
-    }
-
-    /** Makes the rename durable. Not every platform can open a directory (e.g. Windows); there it is skipped. */
-    private fun syncDirectory(dir: Path) {
-        val channel = try {
-            FileChannel.open(dir, READ)
-        } catch (_: IOException) {
-            return
-        }
-        channel.use { it.force(true) }
-    }
-
-    private fun restrictToOwner(path: Path) {
-        if ("posix" in path.fileSystem.supportedFileAttributeViews()) {
-            Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------"))
-        }
     }
 
     private fun randomString(bytes: Int): String {
