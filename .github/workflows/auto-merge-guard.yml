@@ -1,0 +1,33 @@
+name: Auto-merge guard
+
+# Merge = approval: auto-merge must never merge commits the owner has not seen. GitHub keeps auto-merge enabled
+# when someone with write access (claude[bot], release-please, the owner) pushes, so when new commits arrive on a
+# PR with auto-merge enabled, this disables it and asks for a new review. Logic: scripts/disable-auto-merge.sh.
+
+on:
+  pull_request:
+    types: [synchronize]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  guard:
+    if: >-
+      github.event.pull_request.auto_merge != null &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Disable auto-merge
+        env:
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/disable-auto-merge.sh
