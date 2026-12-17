@@ -6,6 +6,7 @@ import ch.qos.logback.core.read.ListAppender
 import io.github.vladimirizdinsky.nodestead.device.DeviceRegistry
 import io.github.vladimirizdinsky.nodestead.device.fake.FakeDeviceDriver
 import io.github.vladimirizdinsky.nodestead.server.invite.appIntentUrl
+import io.github.vladimirizdinsky.nodestead.server.users.InvitationValidity
 import io.github.vladimirizdinsky.nodestead.server.users.Role
 import io.github.vladimirizdinsky.nodestead.server.users.UserStore
 import io.ktor.client.request.get
@@ -20,7 +21,6 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import org.slf4j.LoggerFactory
 import java.nio.file.Path
-import java.time.Duration
 import java.time.Instant
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
@@ -101,8 +101,8 @@ class InviteRoutesTest {
 
     @Test
     fun expiredInvitationIsNotValid() = testApplication {
-        val code = users.createInvitation(Role.USER, Duration.ofMinutes(15)).code
-        clock.advance(Duration.ofMinutes(15))
+        val code = users.createInvitation(Role.USER, InvitationValidity.MINUTES_15).code
+        clock.advance(InvitationValidity.MINUTES_15.duration)
         setUp()
         client.get("/invite/$code").assertNotValidPage()
     }

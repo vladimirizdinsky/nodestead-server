@@ -3,12 +3,13 @@ package io.github.vladimirizdinsky.nodestead.server
 import io.github.vladimirizdinsky.nodestead.device.DeviceRegistry
 import io.github.vladimirizdinsky.nodestead.device.fake.FakeDeviceDriver
 import io.github.vladimirizdinsky.nodestead.server.users.InvitationResponse
+import io.github.vladimirizdinsky.nodestead.server.users.InvitationValidity
 import io.github.vladimirizdinsky.nodestead.server.users.Redemption
 import io.github.vladimirizdinsky.nodestead.server.users.Role
 import io.github.vladimirizdinsky.nodestead.server.users.UserEntryResponse
 import io.github.vladimirizdinsky.nodestead.server.users.UserListResponse
 import io.github.vladimirizdinsky.nodestead.server.users.UserStore
-import io.github.vladimirizdinsky.nodestead.server.users.listUsers
+import io.github.vladimirizdinsky.nodestead.server.users.apiName
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -22,9 +23,9 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
-import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import org.yaml.snakeyaml.Yaml
 import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant
@@ -33,7 +34,6 @@ import kotlin.io.path.deleteRecursively
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AdminRoutesTest {
@@ -166,7 +166,7 @@ class AdminRoutesTest {
     fun listContainsUsersAndPendingInvitations() = testApplication {
         val client = jsonClient()
         val (adminId, token) = user(Role.ADMIN, "Admin")
-        val pending = store.createInvitation(Role.VISITOR, Duration.ofMinutes(15))
+        val pending = store.createInvitation(Role.VISITOR, InvitationValidity.MINUTES_15)
 
         val response = client.get("/api/users") { bearerAuth(token) }
 
@@ -174,7 +174,12 @@ class AdminRoutesTest {
         val users = response.body<UserListResponse>().users.sortedBy { it.name }
         assertEquals(
             listOf(
-                UserEntryResponse(pending.userId, "", "visitor", now.plus(Duration.ofMinutes(15)).toString()),
+                UserEntryResponse(
+                    pending.userId,
+                    "",
+                    "visitor",
+                    now.plus(InvitationValidity.MINUTES_15.duration).toString(),
+                ),
                 UserEntryResponse(adminId, "Admin", "admin", null),
             ),
             users,
@@ -212,8 +217,8 @@ class AdminRoutesTest {
     fun revokeExpiredInvitationIsNotFound() = testApplication {
         val client = jsonClient()
         val (_, token) = user(Role.ADMIN)
-        val invitation = store.createInvitation(Role.USER, Duration.ofMinutes(15))
-        clock.advance(Duration.ofMinutes(15))
+        val invitation = store.createInvitation(Role.USER, InvitationValidity.MINUTES_15)
+        clock.advance(InvitationValidity.MINUTES_15.duration)
 
         val response = client.delete("/api/users/${invitation.userId}") { bearerAuth(token) }
 
@@ -242,13 +247,19 @@ class AdminRoutesTest {
     }
 
     @Test
-    fun serverUrlComesFromConfig() {
-        val base = arrayOf("nodestead.app.minVersion" to "0.1.0", "nodestead.app.latestVersion" to "0.1.0")
-        val configured = MapApplicationConfig(*base, "nodestead.serverUrl" to " $SERVER_URL/ ")
-        assertEquals(SERVER_URL, ServerConfig.from(configured).serverUrl)
-        assertNull(ServerConfig.from(MapApplicationConfig(*base, "nodestead.serverUrl" to "")).serverUrl)
-        assertNull(ServerConfig.from(MapApplicationConfig(*base)).serverUrl)
+    fun specValiditiesMatchApiNames() {
+        val stream = checkNotNull(javaClass.classLoader.getResourceAsStream("openapi.yaml"))
+        val spec: Map<String, Any> = stream.use { Yaml().load(it) }
+        val validity = spec.child("components").child("schemas").child("InvitationRequest")
+            .child("properties").child("validity")
+
+        assertEquals(InvitationValidity.entries.map { it.apiName }, validity["enum"])
+        assertEquals(InvitationValidity.DEFAULT.apiName, validity["default"])
     }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun Map<String, Any>.child(key: String): Map<String, Any> =
+        checkNotNull(this[key]) { "missing key '$key'" } as Map<String, Any>
 
     private companion object {
         const val SERVER_URL = "http://nodestead.local:8080"

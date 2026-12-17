@@ -8,7 +8,6 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import java.util.Base64
 import java.util.UUID
@@ -30,21 +29,16 @@ class UserStore(
     private val lock = Any()
     private var data: StoreData = load()
 
-    /**
-     * Creates a user with [role] and an empty name, and an invitation for it valid for [validity] (one of
-     * [InvitationValidity.ALLOWED]).
-     */
-    fun createInvitation(role: Role, validity: Duration = InvitationValidity.DEFAULT): Invitation {
-        require(validity in InvitationValidity.ALLOWED) { "Invalid invitation validity: $validity" }
-        return synchronized(lock) {
+    /** Creates a user with [role] and an empty name, and an invitation for it valid for [validity]. */
+    fun createInvitation(role: Role, validity: InvitationValidity = InvitationValidity.DEFAULT): Invitation =
+        synchronized(lock) {
             val now = clock.instant()
             val code = random.randomString(CODE_BYTES)
             val user = StoredUser(UUID.randomUUID().toString(), "", role, now.toString())
-            val invitation = StoredInvitation(hash(code), user.id, now.plus(validity).toString(), false)
+            val invitation = StoredInvitation(hash(code), user.id, now.plus(validity.duration).toString(), false)
             update(data.copy(users = data.users + user, invitations = data.invitations + invitation))
             Invitation(code, user.id, Instant.parse(invitation.expiresAt), redeemed = false)
         }
-    }
 
     /** Redeems the invitation [code] for the user [name] and issues a new device token. */
     fun redeem(code: String, name: String): Redemption {
@@ -201,6 +195,3 @@ private fun SecureRandom.randomString(bytes: Int): String {
     val buffer = ByteArray(bytes).also(::nextBytes)
     return Base64.getUrlEncoder().withoutPadding().encodeToString(buffer)
 }
-
-/** All users, without those whose invitation expired unredeemed (they are purged). */
-fun UserStore.listUsers(): List<User> = listEntries().map { it.user }

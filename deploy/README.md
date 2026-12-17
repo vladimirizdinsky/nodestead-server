@@ -31,7 +31,8 @@ docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env up -d
 - `NODESTEAD_SERVER_URL` (in `/etc/nodestead/.env`, passed to the server; server setting `nodestead.serverUrl`) is the
   server's address as seen by the app in the home network, e.g. `http://<pi>:8080`. Admins get invitation links
   `<server URL>/invite/<code>` (`POST /api/invitations`). If it is not set, the link uses the address the admin's
-  request was sent to. Set it only on the Pi – never commit the real address.
+  request was sent to. It must be `http://` or `https://` with a host and no path, query or fragment – otherwise the
+  server fails to start. Set it only on the Pi – never commit the real address.
 - `/var/lib/nodestead/proxy/` (`NODESTEAD_MAINTENANCE_DIR`) holds only the maintenance switch and is the only host
   directory mounted into the proxy, so the proxy never sees the server data.
 - **Upgrading an existing Pi:** older setups used `NODESTEAD_MAINTENANCE_DIR=/var/lib/nodestead`. Change it in

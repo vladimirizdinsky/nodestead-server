@@ -1,6 +1,8 @@
 package io.github.vladimirizdinsky.nodestead.server
 
 import io.ktor.server.config.ApplicationConfig
+import java.net.URI
+import java.net.URISyntaxException
 import java.nio.file.Path
 
 data class ServerConfig(
@@ -43,7 +45,33 @@ data class ServerConfig(
                 config.propertyOrNull("nodestead.dataDir")?.getString()?.ifBlank { null } ?: DEFAULT_DATA_DIR,
             ),
             serverUrl = config.propertyOrNull("nodestead.serverUrl")?.getString()?.trim()?.trimEnd('/')
-                ?.ifBlank { null },
+                ?.ifBlank { null }
+                ?.also(::validateServerUrl),
         )
+
+        /**
+         * Fails fast unless [url] is an absolute `http://` or `https://` URL with a host and without path, query or
+         * fragment (e.g. `http://nodestead.local:8080`).
+         */
+        private fun validateServerUrl(url: String) {
+            val uri = try {
+                URI(url)
+            } catch (e: URISyntaxException) {
+                throw IllegalArgumentException(serverUrlError(url, e.reason), e)
+            }
+            val error = when {
+                uri.scheme.orEmpty().lowercase() !in setOf("http", "https") -> "it must start with http:// or https://"
+                uri.host.isNullOrEmpty() -> "it has no host"
+                !uri.rawPath.isNullOrEmpty() -> "it must not have a path"
+                uri.rawQuery != null -> "it must not have a query"
+                uri.rawFragment != null -> "it must not have a fragment"
+                else -> null
+            }
+            require(error == null) { serverUrlError(url, error) }
+        }
+
+        private fun serverUrlError(url: String, reason: String?) =
+            "Invalid NODESTEAD_SERVER_URL (nodestead.serverUrl) '$url': $reason. " +
+                "Expected e.g. http://nodestead.local:8080"
     }
 }

@@ -18,7 +18,6 @@ import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.serialization.Serializable
-import java.time.Duration
 
 @Serializable
 data class CreateInvitationRequest(val role: String, val validity: String? = null)
@@ -32,12 +31,19 @@ data class UserEntryResponse(val id: String, val name: String, val role: String,
 @Serializable
 data class UserListResponse(val users: List<UserEntryResponse>)
 
-/** Validities accepted by `POST /api/invitations` ([InvitationValidity.ALLOWED]) by API name (`15m`, `1h`, …). */
-internal val INVITATION_VALIDITIES: Map<String, Duration> = InvitationValidity.ALLOWED.associateBy { validity ->
-    if (validity.toMinutesPart() == 0) "${validity.toHours()}h" else "${validity.toMinutes()}m"
-}
+/** Name of the validity in the API (`validity` of `POST /api/invitations`). */
+val InvitationValidity.apiName: String
+    get() = when (this) {
+        InvitationValidity.MINUTES_15 -> "15m"
+        InvitationValidity.HOUR_1 -> "1h"
+        InvitationValidity.HOURS_3 -> "3h"
+        InvitationValidity.HOURS_6 -> "6h"
+        InvitationValidity.HOURS_12 -> "12h"
+    }
 
-private const val DEFAULT_VALIDITY = "1h"
+/** The validity with the API name [value], [InvitationValidity.DEFAULT] if `null`, or `null` if unknown. */
+private fun parseValidity(value: String?): InvitationValidity? =
+    if (value == null) InvitationValidity.DEFAULT else InvitationValidity.entries.find { it.apiName == value }
 
 private fun UserEntry.toResponse() =
     UserEntryResponse(user.id, user.name, user.role.name.lowercase(), invitationExpiresAt?.toString())
@@ -53,7 +59,7 @@ fun Route.adminRoutes(store: UserStore, serverUrl: String?) {
             requireAdmin() ?: return@post
             val request = receiveInvitationRequest(call)
             val role = Role.entries.find { it.name.lowercase() == request?.role }
-            val validity = INVITATION_VALIDITIES[request?.validity ?: DEFAULT_VALIDITY]
+            val validity = request?.let { parseValidity(it.validity) }
             if (role == null || validity == null) {
                 call.respond(HttpStatusCode.BadRequest)
                 return@post
