@@ -20,32 +20,34 @@ object TerminalQr {
     /** The code as text, one line per two module rows, each line ending with `\n`. */
     fun render(qr: QrCode, light: Boolean = false): String {
         val size = qr.size + 2 * BORDER
-        fun dark(x: Int, y: Int): Boolean {
-            val qx = x - BORDER
-            val qy = y - BORDER
-            return qx in 0 until qr.size && qy in 0 until qr.size && qr.getModule(qx, qy)
-        }
-        fun block(x: Int, y: Int): Boolean = when {
-            y >= size -> false // below the code: terminal background
-            light -> dark(x, y)
-            else -> !dark(x, y)
-        }
         return buildString {
             for (y in 0 until size step 2) {
                 for (x in 0 until size) {
-                    val upper = block(x, y)
-                    val lower = block(x, y + 1)
-                    append(
-                        when {
-                            upper && lower -> BOTH
-                            upper -> UPPER
-                            lower -> LOWER
-                            else -> NONE
-                        },
-                    )
+                    append(cell(upper = block(qr, x, y, light), lower = block(qr, x, y + 1, light)))
                 }
                 append('\n')
             }
         }
+    }
+
+    /** Whether the module at ([x], [y]) (quiet zone included) is drawn as a block. */
+    private fun block(qr: QrCode, x: Int, y: Int, light: Boolean): Boolean = when {
+        y >= qr.size + 2 * BORDER -> false // below the code: terminal background
+        light -> dark(qr, x, y)
+        else -> !dark(qr, x, y)
+    }
+
+    /** Whether the module at ([x], [y]) is a dark module of the code; the quiet zone is light. */
+    private fun dark(qr: QrCode, x: Int, y: Int): Boolean {
+        val qx = x - BORDER
+        val qy = y - BORDER
+        return qx in 0 until qr.size && qy in 0 until qr.size && qr.getModule(qx, qy)
+    }
+
+    private fun cell(upper: Boolean, lower: Boolean): Char = when {
+        upper && lower -> BOTH
+        upper -> UPPER
+        lower -> LOWER
+        else -> NONE
     }
 }
