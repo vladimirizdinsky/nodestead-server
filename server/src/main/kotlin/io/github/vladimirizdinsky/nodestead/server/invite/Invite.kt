@@ -32,7 +32,7 @@ internal const val APP_PACKAGE = "io.github.vladimirizdinsky.nodestead"
  */
 internal fun Route.inviteRoutes(users: UserStore) {
     get(Paths.INVITE) {
-        val code = call.parameters["code"].orEmpty()
+        val code = call.parameters[Paths.CODE].orEmpty()
         // The page contains the code – keep it out of caches and Referer headers.
         call.response.header(HttpHeaders.CacheControl, "no-store")
         call.response.header("Referrer-Policy", "no-referrer")

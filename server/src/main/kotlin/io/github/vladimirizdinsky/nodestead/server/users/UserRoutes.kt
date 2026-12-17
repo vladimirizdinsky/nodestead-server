@@ -79,7 +79,7 @@ fun Application.installUserAuth(store: UserStore, peerAddress: PeerAddress) {
 fun Route.userRoutes(store: UserStore) {
     rateLimit(redeemRateLimit) {
         post(Paths.REDEEM_INVITATION) {
-            val code = call.parameters["code"].orEmpty()
+            val code = call.parameters[Paths.CODE].orEmpty()
             val name = receiveName(call)?.trim()
             if (name == null || name.codePointCount(0, name.length) !in NAME_LENGTH) {
                 call.respond(HttpStatusCode.BadRequest)
