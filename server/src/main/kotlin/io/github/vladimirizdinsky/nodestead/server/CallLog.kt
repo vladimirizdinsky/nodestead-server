@@ -10,10 +10,17 @@ import io.ktor.server.request.path
 internal const val MASKED = "***"
 
 /**
- * Path segments that carry a secret: the invitation code in `/api/invitations/<code>/…` and `/invite/<code>`.
- * Not anchored, so a path such as `//api/invitations/<code>` (which may still route) is masked too.
+ * Path segments that carry a secret: the segment after the prefix of each [Paths.WITH_SECRET_CODE] path
+ * (the part before [Paths.CODE_SEGMENT]). Built from [Paths], so masking follows any change of these paths.
+ * Not anchored, so a path with an extra leading slash (which may still route) is masked too.
  */
-private val secretSegment = Regex(Paths.secretCodePrefixes.joinToString("|", "(", ")[^/]+") { Regex.escape(it) })
+private val secretSegment: Regex = Paths.WITH_SECRET_CODE
+    .map { path ->
+        require(Paths.CODE_SEGMENT in path) { "No ${Paths.CODE_SEGMENT} in $path" }
+        Regex.escape(path.substringBefore(Paths.CODE_SEGMENT))
+    }
+    .joinToString(separator = "|", prefix = "(", postfix = ")[^/]+")
+    .let(::Regex)
 
 /** [path] with every invitation code replaced by [MASKED]. */
 internal fun maskedPath(path: String): String = secretSegment.replace(path) { "${it.groupValues[1]}$MASKED" }

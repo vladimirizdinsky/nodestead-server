@@ -31,8 +31,8 @@ internal const val APP_PACKAGE = "io.github.vladimirizdinsky.nodestead"
  * (not part of the API contract). It never logs the code and does not say why an invitation is not valid.
  */
 internal fun Route.inviteRoutes(users: UserStore) {
-    get(Paths.INVITE_PAGE) {
-        val code = call.parameters["code"].orEmpty()
+    get(Paths.INVITE) {
+        val code = call.parameters[Paths.CODE].orEmpty()
         // The page contains the code – keep it out of caches and Referer headers.
         call.response.header(HttpHeaders.CacheControl, "no-store")
         call.response.header("Referrer-Policy", "no-referrer")
@@ -43,7 +43,7 @@ internal fun Route.inviteRoutes(users: UserStore) {
         val serverUrl = call.serverUrl()
         val invitationLink = Paths.inviteLink(serverUrl, code)
         call.respondHtml {
-            invitationPage(appIntentUrl(invitationLink, "$serverUrl${Paths.APP_DOWNLOAD_PAGE}"))
+            invitationPage(appIntentUrl(invitationLink, serverUrl + Paths.APP_DOWNLOAD))
         }
     }
 }
@@ -82,7 +82,7 @@ private fun HTML.invitationPage(intentUrl: String) {
         h1 { +"Nodestead invitation" }
         p { a(href = intentUrl) { +"Open in Nodestead" } }
         p { +"No app yet? Install the app, then open this page again." }
-        p { a(href = Paths.APP_DOWNLOAD_PAGE) { +"Download the app" } }
+        p { a(href = Paths.APP_DOWNLOAD) { +"Download the app" } }
     }
 }
 

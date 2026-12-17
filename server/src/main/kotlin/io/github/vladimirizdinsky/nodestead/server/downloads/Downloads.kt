@@ -46,10 +46,10 @@ private fun localNetworkOnly(peerAddress: PeerAddress) = createRouteScopedPlugin
 
 /** App download pages for browsers in the home network (not part of the API contract). */
 fun Route.downloadRoutes(downloads: AppDownloads, peerAddress: PeerAddress = connectionPeerAddress) {
-    // Every route under Paths.DOWNLOADS must install the local-network check.
-    val localOnly = localNetworkOnly(peerAddress)
-    route(Paths.APP_DOWNLOAD_PAGE) {
-        install(localOnly)
+    val guard = localNetworkOnly(peerAddress)
+
+    route(Paths.APP_DOWNLOAD) {
+        install(guard)
         get {
             val release = downloads.availableApp()
             call.respondHtml { downloadPage(release) }
@@ -57,7 +57,7 @@ fun Route.downloadRoutes(downloads: AppDownloads, peerAddress: PeerAddress = con
     }
 
     route(Paths.APK_DOWNLOAD) {
-        install(localOnly)
+        install(guard)
         get {
             val release = downloads.availableApp()
             if (release == null) {
@@ -73,8 +73,8 @@ fun Route.downloadRoutes(downloads: AppDownloads, peerAddress: PeerAddress = con
     }
 
     // Unknown download paths also go through the local-network check before answering 404.
-    route(Paths.DOWNLOADS_OTHER) {
-        install(localOnly)
+    route(Paths.OTHER_DOWNLOADS) {
+        install(guard)
         get { call.respond(HttpStatusCode.NotFound) }
     }
 }

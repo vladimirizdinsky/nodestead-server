@@ -1,37 +1,47 @@
 package io.github.vladimirizdinsky.nodestead.server
 
 import org.yaml.snakeyaml.Yaml
+import java.io.File
 import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class PathsTest {
-    /** Every path constant of [Paths] (read by reflection, so a new constant can never be missed). */
-    private val allPaths: Set<String> = Paths::class.java.declaredFields
-        .filter { Modifier.isStatic(it.modifiers) && Modifier.isPublic(it.modifiers) && it.type == String::class.java }
+    private val pathConstants: List<String> = Paths::class.java.declaredFields
+        .filter { Modifier.isStatic(it.modifiers) && Modifier.isPublic(it.modifiers) }
+        .filter { it.type == String::class.java }
         .map { it.get(null) as String }
-        .filter { it.startsWith("/") && it != Paths.API_PREFIX }
-        .toSet()
+        .filter { it.startsWith("/") }
 
     @Test
-    fun apiPathsMatchOpenApiContract() {
-        val apiPaths = allPaths.filter { it.startsWith(Paths.API_PREFIX) }.toSet()
+    fun apiPathsMatchOpenApiPaths() {
+        val stream = checkNotNull(javaClass.classLoader.getResourceAsStream("openapi.yaml"))
+        val spec: Map<String, Any> = stream.use { Yaml().load(it) }
 
-        assertEquals(loadSpecPaths(), apiPaths)
+        @Suppress("UNCHECKED_CAST")
+        val specPaths = (checkNotNull(spec["paths"]) { "missing key 'paths'" } as Map<String, Any>).keys
+
+        assertEquals(specPaths.sorted(), Paths.API.sorted())
     }
 
     @Test
-    fun pagePathsAreNotApiPaths() {
-        assertTrue(Paths.INVITE_PAGE in allPaths)
-        assertTrue(Paths.APP_DOWNLOAD_PAGE in allPaths)
-        assertTrue(allPaths.filterNot { it.startsWith(Paths.API_PREFIX) }.none { it in loadSpecPaths() })
+    fun everyApiConstantIsListedInApi() {
+        assertEquals(pathConstants.filter { it.startsWith("/api/") }.sorted(), Paths.API.sorted())
     }
 
     @Test
-    fun inviteEncodesCode() {
-        assertEquals("/invite/AbC-123_x", Paths.invite("AbC-123_x"))
-        assertEquals("/invite/a%20b", Paths.invite("a b"))
+    fun everyPathWithCodeIsMaskedInLog() {
+        assertEquals(
+            pathConstants.filter { Paths.CODE_SEGMENT in it }.sorted(),
+            Paths.WITH_SECRET_CODE.sorted(),
+        )
+    }
+
+    @Test
+    fun inviteLinkEncodesCode() {
+        assertEquals("/invite/abc", Paths.invite("abc"))
+        assertEquals("/invite/a%2Fb%20c", Paths.invite("a/b c"))
     }
 
     @Test
@@ -40,15 +50,23 @@ class PathsTest {
         assertEquals("https://h/invite/c", Paths.inviteLink("https://h/", "c"))
     }
 
+    /** Strings and regexes in main sources contain no server paths; comments may mention them. */
     @Test
-    fun secretCodePrefixesEndBeforeCode() {
-        assertEquals(listOf("/api/invitations/", "/invite/"), Paths.secretCodePrefixes)
-    }
+    fun noPathStringsOutsidePaths() {
+        val sources = File("src/main/kotlin")
+        assertTrue(sources.isDirectory, "Run from the server module: ${sources.absolutePath}")
+        val pathText = Regex("""(?<![/\w])/(api|invite|downloads)\b""")
+        val comment = Regex("""^\s*(//|/\*|\*)""")
 
-    private fun loadSpecPaths(): Set<String> {
-        val stream = checkNotNull(javaClass.classLoader.getResourceAsStream("openapi.yaml"))
-        val spec: Map<String, Any> = stream.use { Yaml().load(it) }
-        @Suppress("UNCHECKED_CAST")
-        return (checkNotNull(spec["paths"]) { "missing key 'paths'" } as Map<String, Any>).keys
+        val offending = sources.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.name != "Paths.kt" }
+            .flatMap { file ->
+                file.readLines().withIndex()
+                    .filter { (_, line) -> !comment.containsMatchIn(line) && pathText.containsMatchIn(line) }
+                    .map { (index, line) -> "${file.path}:${index + 1}: ${line.trim()}" }
+            }
+            .toList()
+
+        assertTrue(offending.isEmpty(), offending.joinToString("\n"))
     }
 }

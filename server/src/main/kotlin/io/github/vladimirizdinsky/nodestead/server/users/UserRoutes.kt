@@ -78,8 +78,8 @@ fun Application.installUserAuth(store: UserStore, peerAddress: PeerAddress) {
 /** Redeeming invitations (public, rate-limited) and `/api/me` (device token). Needs [installUserAuth]. */
 fun Route.userRoutes(store: UserStore) {
     rateLimit(redeemRateLimit) {
-        post(Paths.INVITATION_REDEEM) {
-            val code = call.parameters["code"].orEmpty()
+        post(Paths.REDEEM_INVITATION) {
+            val code = call.parameters[Paths.CODE].orEmpty()
             val name = receiveName(call)?.trim()
             if (name == null || name.codePointCount(0, name.length) !in NAME_LENGTH) {
                 call.respond(HttpStatusCode.BadRequest)
