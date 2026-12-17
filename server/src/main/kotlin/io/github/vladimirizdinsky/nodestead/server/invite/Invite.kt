@@ -1,12 +1,12 @@
 package io.github.vladimirizdinsky.nodestead.server.invite
 
+import io.github.vladimirizdinsky.nodestead.server.Paths
 import io.github.vladimirizdinsky.nodestead.server.users.UserStore
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
 import io.ktor.http.encodeURLParameter
-import io.ktor.http.encodeURLPathPart
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
 import io.ktor.server.plugins.origin
@@ -26,17 +26,12 @@ import kotlinx.html.title
 /** Package name of the Nodestead Android app. */
 internal const val APP_PACKAGE = "io.github.vladimirizdinsky.nodestead"
 
-/** Path prefix of invitation links (`<server URL>/invite/<code>`). */
-internal const val INVITE_PATH = "/invite/"
-
-private const val APP_DOWNLOAD_PATH = "/downloads/app"
-
 /**
  * The page behind an invitation link, opened when its QR code is scanned with the phone camera
  * (not part of the API contract). It never logs the code and does not say why an invitation is not valid.
  */
 internal fun Route.inviteRoutes(users: UserStore) {
-    get("$INVITE_PATH{code}") {
+    get(Paths.INVITE_PAGE) {
         val code = call.parameters["code"].orEmpty()
         // The page contains the code – keep it out of caches and Referer headers.
         call.response.header(HttpHeaders.CacheControl, "no-store")
@@ -46,9 +41,9 @@ internal fun Route.inviteRoutes(users: UserStore) {
             return@get
         }
         val serverUrl = call.serverUrl()
-        val invitationLink = "$serverUrl$INVITE_PATH${code.encodeURLPathPart()}"
+        val invitationLink = Paths.inviteLink(serverUrl, code)
         call.respondHtml {
-            invitationPage(appIntentUrl(invitationLink, "$serverUrl$APP_DOWNLOAD_PATH"))
+            invitationPage(appIntentUrl(invitationLink, "$serverUrl${Paths.APP_DOWNLOAD_PAGE}"))
         }
     }
 }
@@ -87,7 +82,7 @@ private fun HTML.invitationPage(intentUrl: String) {
         h1 { +"Nodestead invitation" }
         p { a(href = intentUrl) { +"Open in Nodestead" } }
         p { +"No app yet? Install the app, then open this page again." }
-        p { a(href = APP_DOWNLOAD_PATH) { +"Download the app" } }
+        p { a(href = Paths.APP_DOWNLOAD_PAGE) { +"Download the app" } }
     }
 }
 

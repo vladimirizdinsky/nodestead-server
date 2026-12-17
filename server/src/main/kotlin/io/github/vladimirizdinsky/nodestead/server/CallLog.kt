@@ -13,7 +13,7 @@ internal const val MASKED = "***"
  * Path segments that carry a secret: the invitation code in `/api/invitations/<code>/…` and `/invite/<code>`.
  * Not anchored, so a path such as `//api/invitations/<code>` (which may still route) is masked too.
  */
-private val secretSegment = Regex("(/api/invitations/|/invite/)[^/]+")
+private val secretSegment = Regex(Paths.secretCodePrefixes.joinToString("|", "(", ")[^/]+") { Regex.escape(it) })
 
 /** [path] with every invitation code replaced by [MASKED]. */
 internal fun maskedPath(path: String): String = secretSegment.replace(path) { "${it.groupValues[1]}$MASKED" }

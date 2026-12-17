@@ -1,5 +1,6 @@
 package io.github.vladimirizdinsky.nodestead.server.status
 
+import io.github.vladimirizdinsky.nodestead.server.Paths
 import io.github.vladimirizdinsky.nodestead.server.ServerConfig
 import io.github.vladimirizdinsky.nodestead.server.downloads.AppDownloads
 import io.ktor.server.response.respond
@@ -30,7 +31,7 @@ data class MaintenanceResponse(
  * falling back to `nodestead.app.latestVersion` from the configuration.
  */
 fun Route.statusRoutes(config: ServerConfig, downloads: AppDownloads) {
-    get("/api/status") {
+    get(Paths.STATUS) {
         call.respond(
             StatusResponse(
                 apiVersion = API_VERSION,

@@ -1,5 +1,6 @@
 package io.github.vladimirizdinsky.nodestead.server.downloads
 
+import io.github.vladimirizdinsky.nodestead.server.Paths
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -45,15 +46,19 @@ private fun localNetworkOnly(peerAddress: PeerAddress) = createRouteScopedPlugin
 
 /** App download pages for browsers in the home network (not part of the API contract). */
 fun Route.downloadRoutes(downloads: AppDownloads, peerAddress: PeerAddress = connectionPeerAddress) {
-    route("/downloads") {
-        install(localNetworkOnly(peerAddress))
-
-        get("/app") {
+    // Every route under Paths.DOWNLOADS must install the local-network check.
+    val localOnly = localNetworkOnly(peerAddress)
+    route(Paths.APP_DOWNLOAD_PAGE) {
+        install(localOnly)
+        get {
             val release = downloads.availableApp()
             call.respondHtml { downloadPage(release) }
         }
+    }
 
-        get("/${AppDownloads.APK_FILE}") {
+    route(Paths.APK_DOWNLOAD) {
+        install(localOnly)
+        get {
             val release = downloads.availableApp()
             if (release == null) {
                 call.respond(HttpStatusCode.NotFound)
@@ -65,9 +70,12 @@ fun Route.downloadRoutes(downloads: AppDownloads, peerAddress: PeerAddress = con
             )
             call.respond(LocalPathContent(downloads.apkFile, ApkContentType))
         }
+    }
 
-        // Unknown download paths also go through the local-network check before answering 404.
-        get("{...}") { call.respond(HttpStatusCode.NotFound) }
+    // Unknown download paths also go through the local-network check before answering 404.
+    route(Paths.DOWNLOADS_OTHER) {
+        install(localOnly)
+        get { call.respond(HttpStatusCode.NotFound) }
     }
 }
 
@@ -87,7 +95,7 @@ private fun HTML.downloadPage(release: AppRelease?) {
             p { +"No app available yet." }
         } else {
             p { +"Version ${release.versionName}" }
-            p { a(href = "/downloads/${AppDownloads.APK_FILE}") { +"Download the app (APK)" } }
+            p { a(href = Paths.APK_DOWNLOAD) { +"Download the app (APK)" } }
         }
     }
 }

@@ -40,6 +40,7 @@
 - Drivers are discovered with `ServiceLoader`; real (non-simulated) drivers take precedence over fake ones.
 - The device is the source of truth: drivers report what the device really does.
 - `API_VERSION` in `server` must equal `info.version` in `openapi.yaml` (enforced by a test). Breaking API change ⇒ major version bump.
+- Routes and links use only `Paths` (`server/.../Paths.kt`); no path strings elsewhere. Its `/api/…` paths must equal the paths in `openapi.yaml` (enforced by a test).
 - Package: `io.github.vladimirizdinsky.nodestead` (`.device`, `.server`).
 - Versions live only in `gradle/libs.versions.toml`; shared build config in `build-logic`.
 - The **server version** lives in `version.txt` and is changed only by release-please (`release.yml`), which also publishes the public image `ghcr.io/vladimirizdinsky/nodestead-server` (simulated devices only).
