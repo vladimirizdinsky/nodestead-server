@@ -6,11 +6,8 @@ import io.github.vladimirizdinsky.nodestead.server.users.Role
 import io.github.vladimirizdinsky.nodestead.server.users.UserStore
 import io.ktor.server.config.MapApplicationConfig
 import java.nio.file.Path
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.createTempDirectory
@@ -261,17 +258,5 @@ class UserStoreTest {
         val configured = MapApplicationConfig(*base, "nodestead.dataDir" to dir.toString())
         assertEquals(dir, ServerConfig.from(configured).dataDir)
         assertEquals(Path.of("/var/lib/nodestead/data"), ServerConfig.from(MapApplicationConfig(*base)).dataDir)
-    }
-
-    private class MutableClock(private var now: Instant) : Clock() {
-        fun advance(duration: Duration) {
-            now = now.plus(duration)
-        }
-
-        override fun instant(): Instant = now
-
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-
-        override fun withZone(zone: ZoneId): Clock = this
     }
 }

@@ -11,7 +11,12 @@ info:
     server is unavailable (e.g. during a restart or deployment, answered by the
     reverse proxy) or switched to maintenance manually. The app then shows the
     maintenance screen with `maintenance.message`.
-  version: 1.1.0
+
+    **Authentication:** endpoints that require a device token declare the
+    `bearerAuth` security scheme (`Authorization: Bearer <token>`). The token is
+    issued once, when an invitation is redeemed. `/api/status` and redeeming an
+    invitation are public.
+  version: 1.2.0
 servers:
   - url: http://localhost:8080
     description: Local development (docker compose)
@@ -39,7 +44,79 @@ paths:
             Maintenance. Sent by the reverse proxy while the server is unavailable
             (e.g. during a restart or deployment) or when maintenance is switched on
             manually. The app shows the maintenance screen with `maintenance.message`.
+  /api/invitations/{code}/redeem:
+    post:
+      operationId: redeemInvitation
+      summary: Redeem an invitation and get a device token
+      description: |
+        Public endpoint. Redeems the one-time invitation `code` for the person
+        named `name` and returns a new device token, which is returned only this
+        once. Rate-limited per client: too many attempts answer `429`.
+        Error responses have no body.
+      tags: [users]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: The invitation code from the invitation link.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemRequest'
+      responses:
+        '201':
+          description: Invitation redeemed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Redemption'
+        '400':
+          description: Invalid body or name (1–40 characters after trimming).
+        '404':
+          description: |
+            Unknown invitation code. Expired invitations are deleted by the server
+            (at the latest with the next change of its users), so an expired code
+            may answer `404` instead of `410`.
+        '410':
+          description: The invitation expired or was already redeemed.
+        '429':
+          description: Too many attempts; retry after `Retry-After` seconds.
+          headers:
+            Retry-After:
+              description: Delay in seconds before the next attempt.
+              required: false
+              schema:
+                type: string
+        '503':
+          $ref: '#/components/responses/Maintenance'
+  /api/me:
+    get:
+      operationId: getMe
+      summary: The user owning the device token
+      tags: [users]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Maintenance'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Device token issued by `redeemInvitation`.
   parameters:
     AppVersion:
       name: X-App-Version
@@ -49,6 +126,13 @@ components:
       schema:
         type: string
   responses:
+    Unauthorized:
+      description: Missing, unknown or revoked device token.
+      headers:
+        WWW-Authenticate:
+          required: false
+          schema:
+            type: string
     Maintenance:
       description: |
         Maintenance. Sent while the server is unavailable (e.g. during a restart
@@ -105,3 +189,39 @@ components:
           type: [string, 'null']
           format: date-time
           description: Optional expected end of maintenance (ISO 8601).
+    RedeemRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: The person's name; trimmed, 1–40 characters after trimming.
+          examples: ['Alex']
+    Redemption:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: 'Device token for `Authorization: Bearer <token>`. Returned only once.'
+        user:
+          $ref: '#/components/schemas/User'
+    User:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          examples: ['Alex']
+        role:
+          $ref: '#/components/schemas/Role'
+    Role:
+      type: string
+      enum: [admin, user, visitor]
+      description: |
+        `admin` – everything, incl. invitations and users; `user` – uses devices;
+        `visitor` – read-only.
