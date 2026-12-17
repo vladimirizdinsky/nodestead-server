@@ -8,6 +8,7 @@ import io.github.vladimirizdinsky.nodestead.server.users.Role
 import io.github.vladimirizdinsky.nodestead.server.users.UserEntryResponse
 import io.github.vladimirizdinsky.nodestead.server.users.UserListResponse
 import io.github.vladimirizdinsky.nodestead.server.users.UserStore
+import io.github.vladimirizdinsky.nodestead.server.users.listUsers
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation

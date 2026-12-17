@@ -4,6 +4,7 @@ import io.github.vladimirizdinsky.nodestead.server.users.InvitationValidity
 import io.github.vladimirizdinsky.nodestead.server.users.Redemption
 import io.github.vladimirizdinsky.nodestead.server.users.Role
 import io.github.vladimirizdinsky.nodestead.server.users.UserStore
+import io.github.vladimirizdinsky.nodestead.server.users.listUsers
 import io.ktor.server.config.MapApplicationConfig
 import java.nio.file.Path
 import java.time.Duration

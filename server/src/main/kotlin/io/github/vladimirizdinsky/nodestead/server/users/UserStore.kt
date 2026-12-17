@@ -18,7 +18,7 @@ import java.util.UUID
  *
  * The whole store is kept in memory and every change is written durably (fsync'd temp file + atomic move + fsync of
  * the directory) before it becomes visible. Invitation codes and device tokens are stored only as SHA-256 hashes.
- * Expired, unredeemed invitations and their users are purged on every change and in [listUsers].
+ * Expired, unredeemed invitations and their users are purged on every change and in [listEntries].
  * All operations are thread-safe.
  */
 class UserStore(
@@ -92,12 +92,9 @@ class UserStore(
         data.users.find { it.id == userId }?.toUser()
     }
 
-    /** All users, without those whose invitation expired unredeemed (they are purged). */
-    fun listUsers(): List<User> = listEntries().map { it.user }
-
     /**
-     * All users like [listUsers], each with the expiry of its pending (not yet redeemed) invitation, or `null` once the
-     * invitation was redeemed.
+     * All users, without those whose invitation expired unredeemed (they are purged), each with the expiry of its
+     * pending (not yet redeemed) invitation, or `null` once the invitation was redeemed.
      */
     fun listEntries(): List<UserEntry> = synchronized(lock) {
         val purged = purgeExpired(data)
@@ -204,3 +201,6 @@ private fun SecureRandom.randomString(bytes: Int): String {
     val buffer = ByteArray(bytes).also(::nextBytes)
     return Base64.getUrlEncoder().withoutPadding().encodeToString(buffer)
 }
+
+/** All users, without those whose invitation expired unredeemed (they are purged). */
+fun UserStore.listUsers(): List<User> = listEntries().map { it.user }
