@@ -75,6 +75,16 @@ class UserStore(
         }
     }
 
+    /** Whether [code] belongs to an invitation that can still be redeemed. Read-only – never writes the file. */
+    fun isRedeemable(code: String): Boolean = synchronized(lock) {
+        val codeHash = hash(code)
+        val invitation = data.invitations.find { it.codeHash == codeHash }
+        invitation != null &&
+            !invitation.redeemed &&
+            !invitation.isExpired() &&
+            data.users.any { it.id == invitation.userId }
+    }
+
     /** The user owning the device [token], or `null` if the token is unknown or revoked. */
     fun authenticate(token: String): User? = synchronized(lock) {
         val hash = hash(token)
@@ -189,7 +199,7 @@ class UserStore(
     }
 }
 
-/** [bytes] random bytes, Base64url-encoded without padding. */
+/** [bytes] random bytes, URL-safe Base64 without padding. */
 private fun SecureRandom.randomString(bytes: Int): String {
     val buffer = ByteArray(bytes).also(::nextBytes)
     return Base64.getUrlEncoder().withoutPadding().encodeToString(buffer)

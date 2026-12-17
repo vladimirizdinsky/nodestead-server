@@ -5,6 +5,7 @@ import io.github.vladimirizdinsky.nodestead.server.downloads.AppDownloads
 import io.github.vladimirizdinsky.nodestead.server.downloads.PeerAddress
 import io.github.vladimirizdinsky.nodestead.server.downloads.connectionPeerAddress
 import io.github.vladimirizdinsky.nodestead.server.downloads.downloadRoutes
+import io.github.vladimirizdinsky.nodestead.server.invite.inviteRoutes
 import io.github.vladimirizdinsky.nodestead.server.status.statusRoutes
 import io.github.vladimirizdinsky.nodestead.server.users.UserStore
 import io.github.vladimirizdinsky.nodestead.server.users.adminRoutes
@@ -65,5 +66,6 @@ internal fun Application.nodesteadModule(
         downloadRoutes(downloads, peerAddress)
         userRoutes(userStore)
         adminRoutes(userStore, config.serverUrl)
+        inviteRoutes(userStore)
     }
 }
