@@ -82,8 +82,15 @@ in a comment and stops.
 - A waiting issue always gets a comment **`Blocked by vladimirizdinsky/<repo>#<number>`** (this full form) and the
   label `blocked`.
 - **`unblock.yml`**: when an issue is closed as completed, every open `blocked` issue in the three repositories that
-  names it is checked. If nothing else blocks it, `blocked` is removed and a comment `@claude … please continue`
-  (posted with the owner's token) lets Claude continue automatically. Otherwise only a note is added.
+  names it is checked. If nothing else blocks it, `blocked` is removed and:
+  - the issue is **`approved`** → a comment `@claude … please continue` (posted with the owner's token) lets Claude
+    continue automatically;
+  - otherwise → only a note that it can be approved now, **without** `@claude`; approving it starts Claude via the
+    label (mentioning `@claude` as well would start a second run and a duplicate PR).
+
+  If other blocking issues are still open, only a note is added.
+- **No duplicate PRs:** before implementing an approved issue, Claude checks for an open PR that already closes it;
+  if there is one, it only comments with a link and stops.
 - If `CROSS_REPO_TOKEN` is missing or expired, Claude starts its comment with **Action needed:** and posts the text of
   the needed issue, and `unblock.yml` fails visibly.
 

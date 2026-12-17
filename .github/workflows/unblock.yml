@@ -3,7 +3,9 @@ name: Unblock
 # When an issue of this repository is closed as completed:
 #  1. every open issue in the Nodestead repositories that waits for it ("Blocked by vladimirizdinsky/<repo>#<number>"
 #     in its body or comments) is checked:
-#      - no other blocking issue open → label `blocked` removed and Claude asked to continue (`@claude` comment)
+#      - no other blocking issue open → label `blocked` removed; if the issue is `approved`, Claude is asked to continue
+#        (`@claude` comment), otherwise only a note that it can be approved (approving it starts Claude – mentioning
+#        `@claude` here too would start a second run and a duplicate PR)
 #      - other blocking issues still open → only a note which one was resolved
 #  2. if the issue is a sub-issue of an epic (also in another repository) and all sub-issues of that epic are closed,
 #     the epic is closed as completed.
@@ -48,8 +50,15 @@ jobs:
 
               if [ -z "$still_open" ]; then
                 gh issue edit "$number" -R "$repo" --remove-label blocked
-                gh issue comment "$number" -R "$repo" --body "@claude The blocking issue $RESOLVED is resolved – please continue."
-                echo "Unblocked $repo#$number"
+                labels=$(gh issue view "$number" -R "$repo" --json labels --jq '.labels[].name')
+                if grep -qxF approved <<<"$labels"; then
+                  gh issue comment "$number" -R "$repo" --body "@claude The blocking issue $RESOLVED is resolved – please continue."
+                  echo "Unblocked $repo#$number (approved – Claude asked to continue)"
+                else
+                  gh issue comment "$number" -R "$repo" \
+                    --body "All blocking issues are resolved (last one: $RESOLVED) – the issue can be approved now."
+                  echo "Unblocked $repo#$number (not approved – no @claude)"
+                fi
               else
                 gh issue comment "$number" -R "$repo" --body "The blocking issue $RESOLVED is resolved. Still waiting for:$still_open"
                 echo "$repo#$number still blocked by:$still_open"
