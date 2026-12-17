@@ -42,6 +42,23 @@ tasks.startScripts {
     }
 }
 
+// `nodestead-admin` (bin/ of the distribution): admin CLI talking to the running server over loopback.
+// A small heap keeps it next to the server within the container's memory limit; -Xmx wins over JAVA_OPTS'
+// MaxRAMPercentage.
+val adminStartScripts by tasks.registering(CreateStartScripts::class) {
+    mainClass.set("io.github.vladimirizdinsky.nodestead.server.admin.AdminCliKt")
+    applicationName = "nodestead-admin"
+    outputDir = layout.buildDirectory.dir("adminScripts").get().asFile
+    classpath = files(tasks.jar, configurations.runtimeClasspath)
+    defaultJvmOpts = listOf("-Xmx32m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1")
+}
+
+distributions.main {
+    contents {
+        from(adminStartScripts) { into("bin") }
+    }
+}
+
 dependencies {
     implementation(projects.deviceApi)
     // Fake devices are always on the classpath; real drivers (private) take precedence when present.
@@ -58,6 +75,7 @@ dependencies {
     implementation(libs.ktor.server.rate.limit)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.logback.classic)
+    implementation(libs.qrcodegen)
 
     testImplementation(projects.fakeDrivers)
     testImplementation(projects.apiContract)

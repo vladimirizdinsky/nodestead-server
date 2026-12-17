@@ -9,6 +9,8 @@ COPY server/build/install/nodestead-server/ ./
 # Real drivers: mount a directory with driver JARs here (or add them in a derived image).
 # Empty directory = simulated (fake) devices.
 RUN mkdir -p /opt/nodestead/drivers
+# Admin CLI, e.g. `docker compose exec server nodestead-admin invite --role admin`.
+RUN ln -s /opt/nodestead/bin/nodestead-admin /usr/local/bin/nodestead-admin
 
 USER nodestead
 EXPOSE 8080

@@ -40,6 +40,27 @@ docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env up -d
   `docker compose … up -d` again.
 - Both services restart automatically (`restart: unless-stopped`); the server has a healthcheck on `/api/status`.
 
+## Inviting the first admin
+
+Nobody can log in to the app on a fresh server, so the first admin is invited on the Pi with `nodestead-admin` in
+the server container. `NODESTEAD_SERVER_URL` must be set (the link must point to an address the app can reach):
+
+```bash
+docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env exec server nodestead-admin invite --role admin
+docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env exec server nodestead-admin invite --role admin --valid 15m
+```
+
+- It prints the invitation link `<server URL>/invite/<code>` and its QR code. Scan the QR code with the phone (or
+  open the link) and redeem the invitation in the app. Later invitations are created by admins in the app.
+- `--role` is `admin`, `user` or `visitor`; `--valid` is `15m`, `1h` (default), `3h`, `6h` or `12h`.
+- The QR code is drawn for a dark terminal background. If your terminal is light and the phone can't read it, open
+  the link instead.
+- The command asks the running server to create the invitation (`POST /internal/invitations`, not part of the API),
+  so the server stays the only writer of `users.json`. The server accepts this request only from loopback, i.e. from
+  inside its own container – requests through the proxy are answered with `403`.
+- Exit codes: `0` success, `1` the server is not running or refused the request (the reason is printed), `2` invalid
+  arguments.
+
 ## App download
 
 The server offers the Nodestead app (APK) to browsers in the home network at `http://<pi>:8080/downloads/app`.

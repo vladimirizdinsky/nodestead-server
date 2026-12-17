@@ -35,6 +35,9 @@ object Paths {
     /** Any other path under [DOWNLOADS] (also [DOWNLOADS] itself). */
     const val OTHER_DOWNLOADS = "$DOWNLOADS/{...}"
 
+    // Internal endpoints for `nodestead-admin` inside the server container (loopback peers only, not part of the API)
+    const val INTERNAL_INVITATIONS = "/internal/invitations"
+
     /** Paths whose [CODE_SEGMENT] is masked in the access log – every path with one (enforced by a test). */
     val WITH_SECRET_CODE: List<String> = listOf(REDEEM_INVITATION, INVITE)
 
