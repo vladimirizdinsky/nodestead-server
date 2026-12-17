@@ -61,6 +61,21 @@ class CallLogTest {
     }
 
     @Test
+    fun maskedPathHidesCodesInPathsFromPaths() {
+        val secret = "secret"
+        val paths = listOf(
+            Paths.invite(secret),
+            Paths.REDEEM_INVITATION.replace(Paths.CODE_SEGMENT, secret),
+        ) + Paths.WITH_SECRET_CODE.map { it.replace(Paths.CODE_SEGMENT, secret) }
+
+        paths.forEach { path ->
+            val masked = maskedPath(path)
+            assertFalse(secret in masked, "$path -> $masked")
+            assertTrue(MASKED in masked, "$path -> $masked")
+        }
+    }
+
+    @Test
     fun invitationCodeDoesNotAppearInLog() {
         val code = store.createInvitation(Role.USER).code
         val statuses = mutableListOf<HttpStatusCode>()
@@ -69,13 +84,13 @@ class CallLogTest {
             application { nodesteadModule(config, DeviceRegistry(listOf(FakeDeviceDriver())), { "172.18.0.3" }, store) }
             // Failed attempts (400, then 429) leave the code valid.
             repeat(REDEEM_ATTEMPTS + 1) {
-                statuses += client.post("/api/invitations/$code/redeem") {
+                statuses += client.post(Paths.REDEEM_INVITATION.replace(Paths.CODE_SEGMENT, code)) {
                     header(HttpHeaders.XForwardedFor, "192.168.1.20")
                     contentType(ContentType.Application.Json)
                     setBody("""{"name": ""}""")
                 }.status
             }
-            statuses += client.get("/invite/$code").status
+            statuses += client.get(Paths.invite(code)).status
         }
 
         assertEquals(HttpStatusCode.BadRequest, statuses.first())

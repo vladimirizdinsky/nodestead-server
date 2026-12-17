@@ -1,9 +1,9 @@
 package io.github.vladimirizdinsky.nodestead.server.users
 
+import io.github.vladimirizdinsky.nodestead.server.Paths
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
-import io.ktor.http.appendPathSegments
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
@@ -55,7 +55,7 @@ private fun UserEntry.toResponse() =
  */
 fun Route.adminRoutes(store: UserStore, serverUrl: String?) {
     authenticate(DEVICE_AUTH) {
-        post("/api/invitations") {
+        post(Paths.INVITATIONS) {
             requireAdmin() ?: return@post
             val request = receiveInvitationRequest(call)
             val role = Role.entries.find { it.name.lowercase() == request?.role }
@@ -65,21 +65,19 @@ fun Route.adminRoutes(store: UserStore, serverUrl: String?) {
                 return@post
             }
             val invitation = store.createInvitation(role, validity)
-            val link = URLBuilder(serverUrl ?: requestBaseUrl(call))
-                .appendPathSegments("invite", invitation.code)
-                .buildString()
+            val link = (serverUrl ?: requestBaseUrl(call)).trimEnd('/') + Paths.invite(invitation.code)
             call.respond(
                 HttpStatusCode.Created,
                 InvitationResponse(invitation.code, link, invitation.expiresAt.toString(), invitation.userId),
             )
         }
 
-        get("/api/users") {
+        get(Paths.USERS) {
             requireAdmin() ?: return@get
             call.respond(UserListResponse(store.listEntries().map { it.toResponse() }))
         }
 
-        delete("/api/users/{id}") {
+        delete(Paths.USER) {
             val admin = requireAdmin() ?: return@delete
             val id = call.parameters["id"].orEmpty()
             call.respond(

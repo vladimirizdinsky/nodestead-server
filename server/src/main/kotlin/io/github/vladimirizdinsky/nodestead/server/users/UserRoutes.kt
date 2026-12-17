@@ -1,5 +1,6 @@
 package io.github.vladimirizdinsky.nodestead.server.users
 
+import io.github.vladimirizdinsky.nodestead.server.Paths
 import io.github.vladimirizdinsky.nodestead.server.downloads.LocalNetwork
 import io.github.vladimirizdinsky.nodestead.server.downloads.PeerAddress
 import io.ktor.http.HttpHeaders
@@ -77,8 +78,8 @@ fun Application.installUserAuth(store: UserStore, peerAddress: PeerAddress) {
 /** Redeeming invitations (public, rate-limited) and `/api/me` (device token). Needs [installUserAuth]. */
 fun Route.userRoutes(store: UserStore) {
     rateLimit(redeemRateLimit) {
-        post("/api/invitations/{code}/redeem") {
-            val code = call.parameters["code"].orEmpty()
+        post(Paths.REDEEM_INVITATION) {
+            val code = call.parameters[Paths.CODE].orEmpty()
             val name = receiveName(call)?.trim()
             if (name == null || name.codePointCount(0, name.length) !in NAME_LENGTH) {
                 call.respond(HttpStatusCode.BadRequest)
@@ -98,7 +99,7 @@ fun Route.userRoutes(store: UserStore) {
     }
 
     authenticate(DEVICE_AUTH) {
-        get("/api/me") {
+        get(Paths.ME) {
             val principal = checkNotNull(call.principal<UserPrincipal>()) { "No principal" }
             call.respond(principal.user.toResponse())
         }
