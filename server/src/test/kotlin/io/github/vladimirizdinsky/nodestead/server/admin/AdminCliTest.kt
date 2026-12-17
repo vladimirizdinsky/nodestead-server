@@ -4,12 +4,14 @@ import io.github.vladimirizdinsky.nodestead.server.users.CreateInvitationRequest
 import io.github.vladimirizdinsky.nodestead.server.users.InvitationResponse
 import io.github.vladimirizdinsky.nodestead.server.users.InvitationValidity
 import io.github.vladimirizdinsky.nodestead.server.users.Role
+import io.nayuki.qrcodegen.QrCode
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class AdminCliTest {
@@ -25,6 +27,16 @@ class AdminCliTest {
             AdminCommand.Invite(Role.VISITOR, InvitationValidity.HOURS_12),
             parse("invite", "--valid", "12h", "--role", "visitor"),
         )
+    }
+
+    @Test
+    fun lightFlagIsParsed() {
+        assertEquals(AdminCommand.Invite(Role.ADMIN, null, light = true), parse("invite", "--light", "--role", "admin"))
+        assertEquals(
+            AdminCommand.Invite(Role.USER, InvitationValidity.HOURS_3, light = true),
+            parse("invite", "--role", "user", "--light", "--valid", "3h"),
+        )
+        assertEquals(AdminCommand.Invite(Role.USER, null, light = false), parse("invite", "--role", "user"))
     }
 
     @Test
@@ -69,6 +81,9 @@ class AdminCliTest {
             listOf("invite", "--role", "admin", "--role", "user") to "Option --role given more than once.",
             listOf("invite", "--role", "admin", "extra") to "Unknown option 'extra'.",
             listOf("invite", "--role=admin") to "Unknown option '--role=admin'.",
+            listOf("invite", "--role", "admin", "--light", "--light") to "Option --light given more than once.",
+            listOf("invite", "--role", "--light") to "Unknown role '--light'.",
+            listOf("invite", "--light=true", "--role", "admin") to "Unknown option '--light=true'.",
         )
         for ((args, message) in invalid) {
             val e = assertFailsWith<UsageException>(args.toString()) { AdminArgs.parse(args) }
@@ -102,6 +117,29 @@ class AdminCliTest {
         assertContains(result.out, "2026-01-01T11:00:00Z")
         assertContains(result.out, "█")
         assertEquals("", result.err)
+    }
+
+    @Test
+    fun qrCodeFollowsTheLightFlag() {
+        val client = InvitationClient { InvitationResponse("abc", LINK, "2026-01-01T11:00:00Z", "id") }
+        val qr = QrCode.encodeText(LINK, QrCode.Ecc.MEDIUM)
+
+        val dark = run(client, "invite", "--role", "admin")
+        val light = run(client, "invite", "--role", "admin", "--light")
+
+        assertEquals(AdminCli.EXIT_OK, light.exitCode)
+        assertTrue(dark.out.endsWith("\n\n" + TerminalQr.render(qr, light = false)), dark.out)
+        assertTrue(light.out.endsWith("\n\n" + TerminalQr.render(qr, light = true)), light.out)
+        assertNotEquals(dark.out, light.out)
+    }
+
+    @Test
+    fun usageMentionsLightFlag() {
+        val result = run({ error("must not be called") }, "--help")
+
+        assertEquals(AdminCli.EXIT_OK, result.exitCode)
+        assertContains(result.out, "[--light]")
+        assertContains(result.out, "light terminal background")
     }
 
     @Test

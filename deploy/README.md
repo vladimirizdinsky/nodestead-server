@@ -48,16 +48,18 @@ the server container. `NODESTEAD_SERVER_URL` must be set (the link must point to
 ```bash
 docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env exec server nodestead-admin invite --role admin
 docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env exec server nodestead-admin invite --role admin --valid 15m
+docker compose -f deploy/compose.yml --env-file /etc/nodestead/.env exec server nodestead-admin invite --role admin --light
 ```
 
 - It prints the invitation link `<server URL>/invite/<code>` and its QR code. Scan the QR code with the phone (or
   open the link) and redeem the invitation in the app. Later invitations are created by admins in the app.
 - `--role` is `admin`, `user` or `visitor`; `--valid` is `15m`, `1h` (default), `3h`, `6h` or `12h`.
-- The QR code is drawn for a dark terminal background. If your terminal is light and the phone can't read it, open
-  the link instead.
+- The QR code is drawn for a dark terminal background by default. Add `--light` if your terminal has a light
+  background (dark modules on the light background). If the phone still can't read it, open the link instead.
 - The command asks the running server to create the invitation (`POST /internal/invitations`, not part of the API),
   so the server stays the only writer of `users.json`. The server accepts this request only from loopback, i.e. from
-  inside its own container – requests through the proxy are answered with `403`.
+  inside its own container. The proxy never forwards `/internal/*` (it answers `404`), so these endpoints are not
+  reachable from outside the container even if the server's check failed.
 - Exit codes: `0` success, `1` the server is not running or refused the request (the reason is printed), `2` invalid
   arguments.
 

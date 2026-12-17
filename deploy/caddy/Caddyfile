@@ -4,6 +4,8 @@
 #  - the server is not reachable (restart, update, crash).
 # The app download pages (/downloads/*) answer 403 to clients outside the local network
 # (the server checks this again).
+# The internal endpoints (/internal/*, only for nodestead-admin inside the server container) answer 404 and are
+# never forwarded (the server also accepts them only from loopback).
 {
 	admin off
 	auto_https off
@@ -25,6 +27,12 @@
 }
 
 :8080 {
+	@internal path /internal /internal/*
+
+	handle @internal {
+		respond "Not found." 404
+	}
+
 	@external {
 		path /downloads/*
 		not remote_ip private_ranges

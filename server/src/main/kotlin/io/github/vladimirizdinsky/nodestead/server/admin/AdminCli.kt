@@ -37,8 +37,11 @@ class AdminException(message: String, cause: Throwable? = null) : Exception(mess
 
 /** A parsed `nodestead-admin` command line. */
 sealed interface AdminCommand {
-    /** `invite --role <role> [--valid <validity>]`; [validity] `null` = the server's default. */
-    data class Invite(val role: Role, val validity: InvitationValidity?) : AdminCommand
+    /**
+     * `invite --role <role> [--valid <validity>] [--light]`; [validity] `null` = the server's default,
+     * [light] = draw the QR code for a light terminal background.
+     */
+    data class Invite(val role: Role, val validity: InvitationValidity?, val light: Boolean = false) : AdminCommand
 
     /** `help`, `--help` or `-h`. */
     data object Help : AdminCommand
@@ -50,12 +53,15 @@ class UsageException(message: String) : Exception(message)
 private fun usageError(message: String): Nothing = throw UsageException(message)
 
 object AdminArgs {
+    private val ROLES = Role.entries.joinToString("|") { it.apiName }
+
     val USAGE: String = """
-        Usage: nodestead-admin invite --role <${Role.entries.joinToString("|") { it.apiName }}> [--valid <validity>]
+        Usage: nodestead-admin invite --role <$ROLES> [--valid <validity>] [--light]
 
           --role    role of the invited user
           --valid   how long the invitation is valid: ${InvitationValidity.entries.joinToString(", ") { it.apiName }}
                     (default: ${InvitationValidity.DEFAULT.apiName})
+          --light   draw the QR code for a light terminal background (default: dark background)
     """.trimIndent()
 
     /** Parses [args] (without the program name). */
@@ -73,22 +79,31 @@ object AdminArgs {
         val rest = args.iterator()
         while (rest.hasNext()) {
             val option = rest.next()
-            if (option !in INVITE_OPTIONS) usageError("Unknown option '$option'.")
+            if (option !in INVITE_OPTIONS && option !in INVITE_FLAGS) usageError("Unknown option '$option'.")
             if (option in options) usageError("Option $option given more than once.")
-            if (!rest.hasNext()) usageError("Option $option needs a value.")
-            options[option] = rest.next()
+            options[option] = when {
+                option in INVITE_FLAGS -> ""
+                rest.hasNext() -> rest.next()
+                else -> usageError("Option $option needs a value.")
+            }
         }
         val roleName = options[ROLE] ?: usageError("Missing option $ROLE.")
         val role = Role.entries.find { it.apiName == roleName } ?: usageError("Unknown role '$roleName'.")
         val validity = options[VALID]?.let { value ->
             InvitationValidity.entries.find { it.apiName == value } ?: usageError("Unknown validity '$value'.")
         }
-        return AdminCommand.Invite(role, validity)
+        return AdminCommand.Invite(role, validity, light = LIGHT in options)
     }
 
     private const val ROLE = "--role"
     private const val VALID = "--valid"
+    private const val LIGHT = "--light"
+
+    /** Options with a value. */
     private val INVITE_OPTIONS = setOf(ROLE, VALID)
+
+    /** Options without a value. */
+    private val INVITE_FLAGS = setOf(LIGHT)
 }
 
 /** Runs one command line; returns the exit code (0 success, 1 failure, 2 usage error). */
@@ -126,7 +141,10 @@ class AdminCli(private val client: InvitationClient, private val out: PrintStrea
         } catch (_: DataTooLongException) {
             null
         }
-        out.print(qr?.let(TerminalQr::render) ?: "(The link is too long for a QR code – open it instead.)\n")
+        out.print(
+            qr?.let { TerminalQr.render(it, light = command.light) }
+                ?: "(The link is too long for a QR code – open it instead.)\n",
+        )
         return EXIT_OK
     }
 
