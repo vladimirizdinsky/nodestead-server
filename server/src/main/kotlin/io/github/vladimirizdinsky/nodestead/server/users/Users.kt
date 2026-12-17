@@ -14,6 +14,9 @@ data class User(
     val created: Instant,
 )
 
+/** A [user] as listed for admins; [invitationExpiresAt] is set while its invitation is pending (not redeemed). */
+data class UserEntry(val user: User, val invitationExpiresAt: Instant?)
+
 /** An invitation for the user [userId]; it can be redeemed once, before [expiresAt]. */
 data class Invitation(
     val code: String,
@@ -23,11 +26,18 @@ data class Invitation(
 )
 
 /** The only validities an invitation may have. */
-object InvitationValidity {
-    val DEFAULT: Duration = Duration.parse("PT1H")
+@Suppress("MagicNumber") // The durations are the definition.
+enum class InvitationValidity(val duration: Duration) {
+    MINUTES_15(Duration.ofMinutes(15)),
+    HOUR_1(Duration.ofHours(1)),
+    HOURS_3(Duration.ofHours(3)),
+    HOURS_6(Duration.ofHours(6)),
+    HOURS_12(Duration.ofHours(12)),
+    ;
 
-    /** 15 min, 1 h, 3 h, 6 h, 12 h. */
-    val ALLOWED: List<Duration> = listOf("PT15M", "PT1H", "PT3H", "PT6H", "PT12H").map(Duration::parse)
+    companion object {
+        val DEFAULT = HOUR_1
+    }
 }
 
 /** Result of [UserStore.redeem]. */

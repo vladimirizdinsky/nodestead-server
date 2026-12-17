@@ -3,6 +3,7 @@ package io.github.vladimirizdinsky.nodestead.server
 import io.github.vladimirizdinsky.nodestead.device.DeviceRegistry
 import io.github.vladimirizdinsky.nodestead.device.fake.FakeDeviceDriver
 import io.github.vladimirizdinsky.nodestead.server.downloads.PeerAddress
+import io.github.vladimirizdinsky.nodestead.server.users.InvitationValidity
 import io.github.vladimirizdinsky.nodestead.server.users.REDEEM_ATTEMPTS
 import io.github.vladimirizdinsky.nodestead.server.users.RedeemRequest
 import io.github.vladimirizdinsky.nodestead.server.users.RedeemResponse
@@ -27,7 +28,6 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import java.nio.file.Path
-import java.time.Duration
 import java.time.Instant
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
@@ -104,8 +104,8 @@ class UserRoutesTest {
     @Test
     fun expiredCodeIsGone() = testApplication {
         val client = jsonClient()
-        val invitation = store.createInvitation(Role.USER, Duration.ofMinutes(15))
-        clock.advance(Duration.ofMinutes(15))
+        val invitation = store.createInvitation(Role.USER, InvitationValidity.MINUTES_15)
+        clock.advance(InvitationValidity.MINUTES_15.duration)
 
         assertEquals(HttpStatusCode.Gone, client.redeem(invitation.code, "Alex").status)
     }

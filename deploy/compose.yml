@@ -13,6 +13,8 @@ services:
     mem_limit: 384m
     environment:
       JAVA_OPTS: "-XX:MaxRAMPercentage=50 -XX:+UseSerialGC"
+      # Public server URL for invitation links, set in /etc/nodestead/.env (see deploy/README.md).
+      NODESTEAD_SERVER_URL: ${NODESTEAD_SERVER_URL:-}
     env_file:
       - path: ${NODESTEAD_CONFIG_DIR:-/etc/nodestead}/nodestead.env
         required: false

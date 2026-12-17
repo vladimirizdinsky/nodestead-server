@@ -8,7 +8,6 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import java.util.Base64
 import java.util.UUID
@@ -18,7 +17,7 @@ import java.util.UUID
  *
  * The whole store is kept in memory and every change is written durably (fsync'd temp file + atomic move + fsync of
  * the directory) before it becomes visible. Invitation codes and device tokens are stored only as SHA-256 hashes.
- * Expired, unredeemed invitations and their users are purged on every change and in [listUsers].
+ * Expired, unredeemed invitations and their users are purged on every change and in [listEntries].
  * All operations are thread-safe.
  */
 class UserStore(
@@ -30,21 +29,16 @@ class UserStore(
     private val lock = Any()
     private var data: StoreData = load()
 
-    /**
-     * Creates a user with [role] and an empty name, and an invitation for it valid for [validity] (one of
-     * [InvitationValidity.ALLOWED]).
-     */
-    fun createInvitation(role: Role, validity: Duration = InvitationValidity.DEFAULT): Invitation {
-        require(validity in InvitationValidity.ALLOWED) { "Invalid invitation validity: $validity" }
-        return synchronized(lock) {
+    /** Creates a user with [role] and an empty name, and an invitation for it valid for [validity]. */
+    fun createInvitation(role: Role, validity: InvitationValidity = InvitationValidity.DEFAULT): Invitation =
+        synchronized(lock) {
             val now = clock.instant()
             val code = random.randomString(CODE_BYTES)
             val user = StoredUser(UUID.randomUUID().toString(), "", role, now.toString())
-            val invitation = StoredInvitation(hash(code), user.id, now.plus(validity).toString(), false)
+            val invitation = StoredInvitation(hash(code), user.id, now.plus(validity.duration).toString(), false)
             update(data.copy(users = data.users + user, invitations = data.invitations + invitation))
             Invitation(code, user.id, Instant.parse(invitation.expiresAt), redeemed = false)
         }
-    }
 
     /** Redeems the invitation [code] for the user [name] and issues a new device token. */
     fun redeem(code: String, name: String): Redemption {
@@ -92,21 +86,33 @@ class UserStore(
         data.users.find { it.id == userId }?.toUser()
     }
 
-    /** All users, without those whose invitation expired unredeemed (they are purged). */
-    fun listUsers(): List<User> = synchronized(lock) {
+    /**
+     * All users, without those whose invitation expired unredeemed (they are purged), each with the expiry of its
+     * pending (not yet redeemed) invitation, or `null` once the invitation was redeemed.
+     */
+    fun listEntries(): List<UserEntry> = synchronized(lock) {
         val purged = purgeExpired(data)
         if (purged != data) update(purged)
-        data.users.map { it.toUser() }
+        val pending = data.invitations.filterNot { it.redeemed }.associate { it.userId to Instant.parse(it.expiresAt) }
+        data.users.map { UserEntry(it.toUser(), pending[it.id]) }
     }
 
-    /** Removes the user [userId] with its invitation and all its tokens. Returns `false` if there is no such user. */
+    /**
+     * Removes the user [userId] with its invitation and all its tokens. Returns `false` if there is no such user
+     * (or its invitation expired unredeemed).
+     */
     fun revoke(userId: String): Boolean = synchronized(lock) {
-        if (data.users.none { it.id == userId }) return false
+        // A user whose invitation expired unredeemed is already gone.
+        val current = purgeExpired(data)
+        if (current.users.none { it.id == userId }) {
+            if (current != data) update(current)
+            return false
+        }
         update(
             StoreData(
-                users = data.users.filterNot { it.id == userId },
-                invitations = data.invitations.filterNot { it.userId == userId },
-                tokens = data.tokens.filterNot { it.userId == userId },
+                users = current.users.filterNot { it.id == userId },
+                invitations = current.invitations.filterNot { it.userId == userId },
+                tokens = current.tokens.filterNot { it.userId == userId },
             ),
         )
         true

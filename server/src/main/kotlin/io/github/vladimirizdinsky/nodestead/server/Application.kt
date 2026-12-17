@@ -8,6 +8,7 @@ import io.github.vladimirizdinsky.nodestead.server.downloads.downloadRoutes
 import io.github.vladimirizdinsky.nodestead.server.invite.inviteRoutes
 import io.github.vladimirizdinsky.nodestead.server.status.statusRoutes
 import io.github.vladimirizdinsky.nodestead.server.users.UserStore
+import io.github.vladimirizdinsky.nodestead.server.users.adminRoutes
 import io.github.vladimirizdinsky.nodestead.server.users.installUserAuth
 import io.github.vladimirizdinsky.nodestead.server.users.userRoutes
 import io.ktor.http.HttpStatusCode
@@ -64,6 +65,7 @@ internal fun Application.nodesteadModule(
         statusRoutes(config, downloads)
         downloadRoutes(downloads, peerAddress)
         userRoutes(userStore)
+        adminRoutes(userStore, config.serverUrl)
         inviteRoutes(userStore)
     }
 }

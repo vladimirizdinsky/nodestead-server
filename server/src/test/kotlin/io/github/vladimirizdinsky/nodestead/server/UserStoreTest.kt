@@ -53,24 +53,16 @@ class UserStoreTest {
     }
 
     @Test
-    fun allowedValiditiesAreAccepted() {
+    fun eachValiditySetsExpiry() {
         val store = store()
-        InvitationValidity.ALLOWED.forEach { validity ->
-            assertEquals(clock.instant().plus(validity), store.createInvitation(Role.VISITOR, validity).expiresAt)
+        InvitationValidity.entries.forEach { validity ->
+            assertEquals(
+                clock.instant().plus(validity.duration),
+                store.createInvitation(Role.VISITOR, validity).expiresAt,
+            )
         }
-        assertEquals(
-            listOf(15L, 60, 180, 360, 720),
-            InvitationValidity.ALLOWED.map { it.toMinutes() },
-        )
-    }
-
-    @Test
-    fun invalidValidityIsRejected() {
-        val store = store()
-        listOf(Duration.ZERO, Duration.ofMinutes(30), Duration.ofHours(24), Duration.ofHours(-1)).forEach {
-            assertFailsWith<IllegalArgumentException> { store.createInvitation(Role.USER, it) }
-        }
-        assertTrue(store.listUsers().isEmpty())
+        assertEquals(listOf(15L, 60, 180, 360, 720), InvitationValidity.entries.map { it.duration.toMinutes() })
+        assertEquals(InvitationValidity.HOUR_1, InvitationValidity.DEFAULT)
     }
 
     @Test
@@ -117,8 +109,8 @@ class UserStoreTest {
     @Test
     fun expiredInvitationFails() {
         val store = store()
-        val invitation = store.createInvitation(Role.USER, Duration.ofMinutes(15))
-        clock.advance(Duration.ofMinutes(15))
+        val invitation = store.createInvitation(Role.USER, InvitationValidity.MINUTES_15)
+        clock.advance(InvitationValidity.MINUTES_15.duration)
 
         assertEquals(Redemption.Failure(Redemption.Reason.EXPIRED), store.redeem(invitation.code, "Alice"))
     }
@@ -195,10 +187,10 @@ class UserStoreTest {
     @Test
     fun expiredUnredeemedInvitationsArePurgedInListUsers() {
         val store = store()
-        val alice = store.redeemOk(store.createInvitation(Role.USER, Duration.ofMinutes(15)).code, "Alice")
-        val expired = store.createInvitation(Role.VISITOR, Duration.ofMinutes(15))
-        val pending = store.createInvitation(Role.VISITOR, Duration.ofHours(1))
-        clock.advance(Duration.ofMinutes(15))
+        val alice = store.redeemOk(store.createInvitation(Role.USER, InvitationValidity.MINUTES_15).code, "Alice")
+        val expired = store.createInvitation(Role.VISITOR, InvitationValidity.MINUTES_15)
+        val pending = store.createInvitation(Role.VISITOR, InvitationValidity.HOUR_1)
+        clock.advance(InvitationValidity.MINUTES_15.duration)
 
         assertEquals(setOf(alice.user.id, pending.userId), store.listUsers().map { it.id }.toSet())
         assertFalse(expired.userId in dir.resolve(UserStore.FILE_NAME).readText())
@@ -209,8 +201,8 @@ class UserStoreTest {
     @Test
     fun expiredUnredeemedInvitationsArePurgedOnWrite() {
         val first = store()
-        val expired = first.createInvitation(Role.VISITOR, Duration.ofMinutes(15))
-        clock.advance(Duration.ofMinutes(15))
+        val expired = first.createInvitation(Role.VISITOR, InvitationValidity.MINUTES_15)
+        clock.advance(InvitationValidity.MINUTES_15.duration)
         val fresh = first.createInvitation(Role.USER)
 
         val content = dir.resolve(UserStore.FILE_NAME).readText()
@@ -223,7 +215,7 @@ class UserStoreTest {
     fun dataSurvivesRestart() {
         val first = store()
         val alice = first.redeemOk(first.createInvitation(Role.ADMIN).code, "Alice")
-        val pending = first.createInvitation(Role.VISITOR, Duration.ofHours(3))
+        val pending = first.createInvitation(Role.VISITOR, InvitationValidity.HOURS_3)
         val used = first.createInvitation(Role.USER)
         first.redeemOk(used.code, "Bob")
 

@@ -7,6 +7,7 @@ ktor:
 
 nodestead:
   dataDir: "$NODESTEAD_DATA_DIR:/var/lib/nodestead/data"
+  serverUrl: "$NODESTEAD_SERVER_URL:"
   app:
     minVersion: "$NODESTEAD_MIN_APP_VERSION:0.1.0"
     latestVersion: "$NODESTEAD_LATEST_APP_VERSION:0.1.0"
