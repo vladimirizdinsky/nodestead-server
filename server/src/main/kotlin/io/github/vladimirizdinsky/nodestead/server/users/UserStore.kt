@@ -38,7 +38,7 @@ class UserStore(
         require(validity in InvitationValidity.ALLOWED) { "Invalid invitation validity: $validity" }
         return synchronized(lock) {
             val now = clock.instant()
-            val code = randomString(CODE_BYTES)
+            val code = random.randomString(CODE_BYTES)
             val user = StoredUser(UUID.randomUUID().toString(), "", role, now.toString())
             val invitation = StoredInvitation(hash(code), user.id, now.plus(validity).toString(), false)
             update(data.copy(users = data.users + user, invitations = data.invitations + invitation))
@@ -58,7 +58,7 @@ class UserStore(
                 invitation.redeemed -> Redemption.Failure(Redemption.Reason.ALREADY_REDEEMED)
                 invitation.isExpired() -> Redemption.Failure(Redemption.Reason.EXPIRED)
                 else -> {
-                    val token = randomString(TOKEN_BYTES)
+                    val token = random.randomString(TOKEN_BYTES)
                     val named = user.copy(name = name.trim())
                     update(
                         data.copy(
@@ -73,6 +73,16 @@ class UserStore(
                 }
             }
         }
+    }
+
+    /** Whether [code] belongs to an invitation that can still be redeemed. Read-only – never writes the file. */
+    fun isRedeemable(code: String): Boolean = synchronized(lock) {
+        val codeHash = hash(code)
+        val invitation = data.invitations.find { it.codeHash == codeHash }
+        invitation != null &&
+            !invitation.redeemed &&
+            !invitation.isExpired() &&
+            data.users.any { it.id == invitation.userId }
     }
 
     /** The user owning the device [token], or `null` if the token is unknown or revoked. */
@@ -129,11 +139,6 @@ class UserStore(
         StoreData()
     }
 
-    private fun randomString(bytes: Int): String {
-        val buffer = ByteArray(bytes).also(random::nextBytes)
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(buffer)
-    }
-
     @Serializable
     private data class StoreData(
         val users: List<StoredUser> = emptyList(),
@@ -177,4 +182,10 @@ class UserStore(
         internal fun hash(secret: String): String =
             MessageDigest.getInstance("SHA-256").digest(secret.toByteArray()).toHexString()
     }
+}
+
+/** [bytes] random bytes, URL-safe Base64 without padding. */
+private fun SecureRandom.randomString(bytes: Int): String {
+    val buffer = ByteArray(bytes).also(::nextBytes)
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(buffer)
 }

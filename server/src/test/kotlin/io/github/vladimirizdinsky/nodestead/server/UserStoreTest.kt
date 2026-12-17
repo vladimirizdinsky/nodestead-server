@@ -124,6 +124,20 @@ class UserStoreTest {
     }
 
     @Test
+    fun isRedeemableOnlyForPendingUnexpiredInvitations() {
+        val store = store()
+        val redeemed = store.createInvitation(Role.USER).code
+        val pending = store.createInvitation(Role.USER).code
+        store.redeemOk(redeemed, "Alice")
+
+        assertTrue(store.isRedeemable(pending))
+        assertFalse(store.isRedeemable(redeemed))
+        assertFalse(store.isRedeemable("unknown"))
+        clock.advance(Duration.ofHours(1))
+        assertFalse(store.isRedeemable(pending))
+    }
+
+    @Test
     fun unknownCodeFails() {
         val store = store()
         store.createInvitation(Role.USER)
