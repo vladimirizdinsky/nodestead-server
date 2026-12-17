@@ -53,12 +53,6 @@ internal fun Route.inviteRoutes(users: UserStore) {
     }
 }
 
-/**
- * Replaces the invitation code in [path] so that it never ends up in the logs.
- * Any new route carrying an invitation code in its path has to be redacted here too.
- */
-internal fun redactInviteCode(path: String): String =
-    if (path.startsWith(INVITE_PATH)) "$INVITE_PATH***" else path
 
 /**
  * Android link that opens the app with `nodestead://invite?link=<invitation link>`,

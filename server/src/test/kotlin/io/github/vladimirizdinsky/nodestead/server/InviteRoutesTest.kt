@@ -6,7 +6,6 @@ import ch.qos.logback.core.read.ListAppender
 import io.github.vladimirizdinsky.nodestead.device.DeviceRegistry
 import io.github.vladimirizdinsky.nodestead.device.fake.FakeDeviceDriver
 import io.github.vladimirizdinsky.nodestead.server.invite.appIntentUrl
-import io.github.vladimirizdinsky.nodestead.server.invite.redactInviteCode
 import io.github.vladimirizdinsky.nodestead.server.users.Role
 import io.github.vladimirizdinsky.nodestead.server.users.UserStore
 import io.ktor.client.request.get
@@ -49,7 +48,7 @@ class InviteRoutesTest {
     fun cleanUp() = dir.deleteRecursively()
 
     private fun ApplicationTestBuilder.setUp() {
-        application { nodesteadModule(config, DeviceRegistry(listOf(FakeDeviceDriver())), users = users) }
+        application { nodesteadModule(config, DeviceRegistry(listOf(FakeDeviceDriver())), userStore = users) }
     }
 
     private suspend fun HttpResponse.assertNotValidPage() {
@@ -145,12 +144,6 @@ class InviteRoutesTest {
         assertEquals(1, messages.count { it.startsWith("200 OK: GET - /invite/*** in ") }, "$messages")
         assertEquals(1, messages.count { it.startsWith("404 Not Found: GET - /invite/*** in ") }, "$messages")
         assertFalse(messages.any { code in it || "unknown-code" in it }, "code logged: $messages")
-    }
-
-    @Test
-    fun redactInviteCodeKeepsOtherPaths() {
-        assertEquals("/invite/***", redactInviteCode("/invite/abc"))
-        assertEquals("/downloads/app", redactInviteCode("/downloads/app"))
     }
 
     @Test

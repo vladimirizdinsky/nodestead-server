@@ -6,7 +6,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** A clock for tests that moves only when told to. */
+/** A clock that only moves when [advance]d. */
 internal class MutableClock(private var now: Instant) : Clock() {
     fun advance(duration: Duration) {
         now = now.plus(duration)
