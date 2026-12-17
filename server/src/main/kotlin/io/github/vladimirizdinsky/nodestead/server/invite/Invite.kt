@@ -53,7 +53,6 @@ internal fun Route.inviteRoutes(users: UserStore) {
     }
 }
 
-
 /**
  * Android link that opens the app with `nodestead://invite?link=<invitation link>`,
  * or the browser at [fallbackUrl] when the app is not installed.
