@@ -48,7 +48,7 @@ internal fun Application.nodesteadModule(
     install(ContentNegotiation) {
         json(Json { explicitNulls = true })
     }
-    install(CallLogging)
+    install(CallLogging) { maskSecrets() }
     install(StatusPages) {
         exception<Throwable> { call, cause ->
             call.application.log.error("Unhandled error", cause)
