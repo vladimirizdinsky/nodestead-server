@@ -15,8 +15,8 @@ info:
     **Authentication:** endpoints that require a device token declare the
     `bearerAuth` security scheme (`Authorization: Bearer <token>`). The token is
     issued once, when an invitation is redeemed. `/api/status` and redeeming an
-    invitation are public.
-  version: 1.2.0
+    invitation are public. Endpoints for admins only answer `403` to other roles.
+  version: 1.3.0
 servers:
   - url: http://localhost:8080
     description: Local development (docker compose)
@@ -111,6 +111,90 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/Maintenance'
+  /api/invitations:
+    post:
+      operationId: createInvitation
+      summary: Create an invitation (admin only)
+      description: |
+        Creates a user with `role` and an empty name, and a one-time invitation
+        for it valid for `validity` (default `1h`). The user appears in
+        `listUsers` until the invitation expires unredeemed.
+        Error responses have no body.
+      tags: [users]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationRequest'
+      responses:
+        '201':
+          description: Invitation created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        '400':
+          description: Invalid body, role or validity.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Maintenance'
+  /api/users:
+    get:
+      operationId: listUsers
+      summary: All users incl. pending invitations (admin only)
+      tags: [users]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Maintenance'
+  /api/users/{id}:
+    delete:
+      operationId: revokeUser
+      summary: Revoke a user or a pending invitation (admin only)
+      description: |
+        Removes the user with all its device tokens, or a pending invitation.
+        The user's tokens answer `401` afterwards. An admin cannot revoke
+        themselves (`409`). Error responses have no body.
+      tags: [users]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The user id.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: User revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Unknown user (or an invitation that already expired).
+        '409':
+          description: An admin cannot revoke themselves.
+        '503':
+          $ref: '#/components/responses/Maintenance'
 components:
   securitySchemes:
     bearerAuth:
@@ -133,6 +217,8 @@ components:
           required: false
           schema:
             type: string
+    Forbidden:
+      description: The authenticated user is not an admin.
     Maintenance:
       description: |
         Maintenance. Sent while the server is unavailable (e.g. during a restart
@@ -225,3 +311,58 @@ components:
       description: |
         `admin` – everything, incl. invitations and users; `user` – uses devices;
         `visitor` – read-only.
+    InvitationRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          $ref: '#/components/schemas/Role'
+        validity:
+          type: string
+          enum: [15m, 1h, 3h, 6h, 12h]
+          default: 1h
+          description: How long the invitation can be redeemed.
+    Invitation:
+      type: object
+      required: [code, link, expiresAt, userId]
+      properties:
+        code:
+          type: string
+          description: One-time invitation code. Returned only this once.
+        link:
+          type: string
+          format: uri
+          description: |
+            Invitation link `<server URL>/invite/<code>`. The server URL is the
+            server setting `NODESTEAD_SERVER_URL`, or the server as addressed by
+            the request if it is not set.
+          examples: ['http://nodestead.local:8080/invite/abc']
+        expiresAt:
+          type: string
+          format: date-time
+        userId:
+          type: string
+          description: Id of the invited (still nameless) user.
+    UserList:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserEntry'
+    UserEntry:
+      type: object
+      required: [id, name, role, expiresAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: Empty while the invitation is pending.
+        role:
+          $ref: '#/components/schemas/Role'
+        expiresAt:
+          type: [string, 'null']
+          format: date-time
+          description: Expiry of the pending invitation; `null` once it was redeemed.

@@ -11,6 +11,11 @@ data class ServerConfig(
     val appDownloadDir: Path = Path.of(DEFAULT_APP_DOWNLOAD_DIR),
     /** Directory with the server's own state (e.g. `users.json`). */
     val dataDir: Path = Path.of(DEFAULT_DATA_DIR),
+    /**
+     * Public URL of the server as seen by the app (e.g. `http://nodestead.local:8080`), used in invitation links;
+     * `null` = derived from the request.
+     */
+    val serverUrl: String? = null,
 ) {
     data class MaintenanceConfig(
         val active: Boolean,
@@ -37,6 +42,8 @@ data class ServerConfig(
             dataDir = Path.of(
                 config.propertyOrNull("nodestead.dataDir")?.getString()?.ifBlank { null } ?: DEFAULT_DATA_DIR,
             ),
+            serverUrl = config.propertyOrNull("nodestead.serverUrl")?.getString()?.trim()?.trimEnd('/')
+                ?.ifBlank { null },
         )
     }
 }

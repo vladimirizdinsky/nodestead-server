@@ -38,7 +38,7 @@ class UserStore(
         require(validity in InvitationValidity.ALLOWED) { "Invalid invitation validity: $validity" }
         return synchronized(lock) {
             val now = clock.instant()
-            val code = randomString(CODE_BYTES)
+            val code = random.randomString(CODE_BYTES)
             val user = StoredUser(UUID.randomUUID().toString(), "", role, now.toString())
             val invitation = StoredInvitation(hash(code), user.id, now.plus(validity).toString(), false)
             update(data.copy(users = data.users + user, invitations = data.invitations + invitation))
@@ -58,7 +58,7 @@ class UserStore(
                 invitation.redeemed -> Redemption.Failure(Redemption.Reason.ALREADY_REDEEMED)
                 invitation.isExpired() -> Redemption.Failure(Redemption.Reason.EXPIRED)
                 else -> {
-                    val token = randomString(TOKEN_BYTES)
+                    val token = random.randomString(TOKEN_BYTES)
                     val named = user.copy(name = name.trim())
                     update(
                         data.copy(
@@ -83,20 +83,35 @@ class UserStore(
     }
 
     /** All users, without those whose invitation expired unredeemed (they are purged). */
-    fun listUsers(): List<User> = synchronized(lock) {
+    fun listUsers(): List<User> = listEntries().map { it.user }
+
+    /**
+     * All users like [listUsers], each with the expiry of its pending (not yet redeemed) invitation, or `null` once the
+     * invitation was redeemed.
+     */
+    fun listEntries(): List<UserEntry> = synchronized(lock) {
         val purged = purgeExpired(data)
         if (purged != data) update(purged)
-        data.users.map { it.toUser() }
+        val pending = data.invitations.filterNot { it.redeemed }.associate { it.userId to Instant.parse(it.expiresAt) }
+        data.users.map { UserEntry(it.toUser(), pending[it.id]) }
     }
 
-    /** Removes the user [userId] with its invitation and all its tokens. Returns `false` if there is no such user. */
+    /**
+     * Removes the user [userId] with its invitation and all its tokens. Returns `false` if there is no such user
+     * (or its invitation expired unredeemed).
+     */
     fun revoke(userId: String): Boolean = synchronized(lock) {
-        if (data.users.none { it.id == userId }) return false
+        // A user whose invitation expired unredeemed is already gone.
+        val current = purgeExpired(data)
+        if (current.users.none { it.id == userId }) {
+            if (current != data) update(current)
+            return false
+        }
         update(
             StoreData(
-                users = data.users.filterNot { it.id == userId },
-                invitations = data.invitations.filterNot { it.userId == userId },
-                tokens = data.tokens.filterNot { it.userId == userId },
+                users = current.users.filterNot { it.id == userId },
+                invitations = current.invitations.filterNot { it.userId == userId },
+                tokens = current.tokens.filterNot { it.userId == userId },
             ),
         )
         true
@@ -127,11 +142,6 @@ class UserStore(
         json.decodeFromString<StoreData>(Files.readString(file))
     } catch (_: NoSuchFileException) {
         StoreData()
-    }
-
-    private fun randomString(bytes: Int): String {
-        val buffer = ByteArray(bytes).also(random::nextBytes)
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(buffer)
     }
 
     @Serializable
@@ -177,4 +187,10 @@ class UserStore(
         internal fun hash(secret: String): String =
             MessageDigest.getInstance("SHA-256").digest(secret.toByteArray()).toHexString()
     }
+}
+
+/** [bytes] random bytes, Base64url-encoded without padding. */
+private fun SecureRandom.randomString(bytes: Int): String {
+    val buffer = ByteArray(bytes).also(::nextBytes)
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(buffer)
 }

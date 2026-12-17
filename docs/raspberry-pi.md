@@ -98,10 +98,11 @@ sudo chmod 600 /etc/nodestead/.env /etc/nodestead/nodestead.env
   NODESTEAD_CONFIG_DIR=/etc/nodestead
   NODESTEAD_APK_DIR=/var/lib/nodestead/apk
   NODESTEAD_DATA_DIR=/var/lib/nodestead/data
+  NODESTEAD_SERVER_URL=http://<pi>:8080
   ```
 
   `NODESTEAD_IMAGE` is managed by the update agent after the first deploy – don't edit it by hand except for a manual
-  rollback (step 11).
+  rollback (step 11). `NODESTEAD_SERVER_URL` is the Pi's address in the home network, used in invitation links.
 - `/etc/nodestead/nodestead.env` – environment of the server, e.g.:
 
   ```ini

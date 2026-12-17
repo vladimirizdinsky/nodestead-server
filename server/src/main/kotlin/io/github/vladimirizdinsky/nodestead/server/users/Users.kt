@@ -14,6 +14,9 @@ data class User(
     val created: Instant,
 )
 
+/** A [user] as listed for admins; [invitationExpiresAt] is set while its invitation is pending (not redeemed). */
+data class UserEntry(val user: User, val invitationExpiresAt: Instant?)
+
 /** An invitation for the user [userId]; it can be redeemed once, before [expiresAt]. */
 data class Invitation(
     val code: String,
