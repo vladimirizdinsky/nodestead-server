@@ -57,19 +57,7 @@ fun Route.adminRoutes(store: UserStore, serverUrl: String?) {
     authenticate(DEVICE_AUTH) {
         post(Paths.INVITATIONS) {
             requireAdmin() ?: return@post
-            val request = receiveInvitationRequest(call)
-            val role = Role.entries.find { it.name.lowercase() == request?.role }
-            val validity = request?.let { parseValidity(it.validity) }
-            if (role == null || validity == null) {
-                call.respond(HttpStatusCode.BadRequest)
-                return@post
-            }
-            val invitation = store.createInvitation(role, validity)
-            val link = (serverUrl ?: requestBaseUrl(call)).trimEnd('/') + Paths.invite(invitation.code)
-            call.respond(
-                HttpStatusCode.Created,
-                InvitationResponse(invitation.code, link, invitation.expiresAt.toString(), invitation.userId),
-            )
+            respondNewInvitation(store, serverUrl ?: requestBaseUrl(call))
         }
 
         get(Paths.USERS) {
@@ -89,6 +77,29 @@ fun Route.adminRoutes(store: UserStore, serverUrl: String?) {
             )
         }
     }
+}
+
+/** Name of the role in the API (`role` of `POST /api/invitations`). */
+val Role.apiName: String get() = name.lowercase()
+
+/**
+ * Creates an invitation from the [CreateInvitationRequest] body and answers `201` with its link to [baseUrl],
+ * or `400` if the body is invalid.
+ */
+internal suspend fun RoutingContext.respondNewInvitation(store: UserStore, baseUrl: String) {
+    val request = receiveInvitationRequest(call)
+    val role = Role.entries.find { it.apiName == request?.role }
+    val validity = request?.let { parseValidity(it.validity) }
+    if (role == null || validity == null) {
+        call.respond(HttpStatusCode.BadRequest)
+        return
+    }
+    val invitation = store.createInvitation(role, validity)
+    val link = baseUrl.trimEnd('/') + Paths.invite(invitation.code)
+    call.respond(
+        HttpStatusCode.Created,
+        InvitationResponse(invitation.code, link, invitation.expiresAt.toString(), invitation.userId),
+    )
 }
 
 /** The authenticated admin, or `null` after answering `403` if the user is not an admin. */

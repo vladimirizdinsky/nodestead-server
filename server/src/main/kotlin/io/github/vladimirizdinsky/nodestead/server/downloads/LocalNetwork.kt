@@ -48,6 +48,9 @@ object LocalNetwork {
         return ip.isLoopbackAddress || privateRanges.any { it.contains(ip) }
     }
 
+    /** `true` if [address] is a loopback IP literal (`127.0.0.0/8`, `::1`). Host names are never resolved. */
+    fun isLoopback(address: String): Boolean = parseLiteral(address)?.isLoopbackAddress == true
+
     /** Parses an IPv4/IPv6 literal (optionally in brackets, with a zone id) without any DNS lookup. */
     private fun parseLiteral(address: String): InetAddress? {
         val text = address.trim().removePrefix("[").removeSuffix("]").substringBefore('%')

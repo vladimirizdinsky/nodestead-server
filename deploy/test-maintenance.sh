@@ -51,6 +51,17 @@ echo "1a. /downloads/app through the proxy from localhost (private) -> 200, no a
 expect_status 200 "http://localhost:${port}/downloads/app"
 grep -q "No app available yet" <<<"$body" || fail "unexpected download page: $body"
 
+echo "1b. POST /internal/invitations through the proxy -> 404 from the proxy, not forwarded to the server"
+for path in /internal/invitations /INTERNAL/invitations //internal/invitations /internal; do
+  code="$(curl -s -o "$tmp/body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+    -H 'X-Forwarded-For: 127.0.0.1' -d '{"role":"admin"}' "http://localhost:${port}${path}" || true)"
+  [[ "$code" == "404" ]] || fail "expected 404 for POST $path, got '$code'"
+  [[ "$(cat "$tmp/body")" == "Not found." ]] || fail "unexpected body for POST $path: $(cat "$tmp/body")"
+done
+# The server logs every call it handles ("<status>: POST - <path> in …").
+"${compose[@]}" logs server >"$tmp/server.log" 2>&1
+if grep -qi 'POST - /*internal' "$tmp/server.log"; then fail "an internal request reached the server"; fi
+
 echo "2. server stopped -> 503 with default message"
 "${compose[@]}" stop server
 expect_status 503
