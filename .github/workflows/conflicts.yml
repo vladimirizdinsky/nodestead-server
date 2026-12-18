@@ -4,10 +4,15 @@ name: Conflicts
 # "@claude Please resolve the merge conflicts …" – or, for PRs changing .github/workflows/, a note that the conflict
 # must be resolved from the chat session. The comment is posted with CROSS_REPO_TOKEN (the owner's token), so it
 # passes the owner-only guard of claude.yml. Logic: scripts/resolve-conflicts.sh.
+# Also every hour, so a PR that is already in conflict when it is opened (branch started from an older main) is found
+# too; the marker in the comment keeps it to one comment per PR head commit.
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
