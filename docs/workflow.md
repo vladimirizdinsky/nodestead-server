@@ -96,7 +96,8 @@ in a comment and stops.
 
 ## Merge conflicts (`.github/workflows/conflicts.yml`)
 
-- After every push to `main`, open PRs by the owner or `claude[bot]` that now have merge conflicts get **one**
+- After every push to `main` and **every hour** (also catches a PR that is already in conflict when it is opened),
+  open PRs by the owner or `claude[bot]` that have merge conflicts get **one**
   comment (per head commit), posted with `CROSS_REPO_TOKEN`:
   - `@claude Please resolve the merge conflicts …` → Claude merges `main` into the PR branch and pushes;
   - PRs that change `.github/workflows/` get a note instead: the conflict is resolved from the chat session
