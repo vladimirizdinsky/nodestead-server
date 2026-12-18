@@ -74,6 +74,13 @@ pending run per issue/PR), so put all review notes into one `@claude` comment.
 to push workflow files (it has no `workflows` permission). If an issue needs such a change, Claude on GitHub says so
 in a comment and stops.
 
+- **Checks in Claude's own PRs:** `claude-code-action` cannot confirm the write access of `claude[bot]` and would deny
+  every command that runs code from the checkout (`./gradlew`) when you write `@claude` in a PR it opened. The step
+  *Trusted PR?* in `claude.yml` relaxes this (`restrict_untrusted_prs: false`) only for PRs whose branch is in this
+  repository and whose author is `vladimirizdinsky` or `claude[bot]` – decided from GitHub API data, never from git
+  author names. Forks, other authors and issues keep the default protection (a fork's code must never run with the
+  repository secrets).
+
 ## Cross-repo issues and automatic unblocking
 
 - The Claude Action's own token only reaches the repository it runs in. For issues in the other Nodestead

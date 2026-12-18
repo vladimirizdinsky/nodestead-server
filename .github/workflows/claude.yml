@@ -60,9 +60,42 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh issue edit "${{ github.event.issue.number }}" --repo "${{ github.repository }}" --remove-label proposed || true
 
+      # claude-code-action cannot confirm write access of claude[bot] and then denies every command that runs code
+      # from the checkout (./gradlew) in Claude's own PRs. Relax that protection only for trusted PRs, decided from
+      # GitHub API data (never from git author names): head branch in THIS repository (only users with write access
+      # can create branches here) and PR author vladimirizdinsky or the claude[bot] app. Everything else – forks,
+      # other authors, issues – keeps the default protection. Kept inline (not a script from the checkout) so a PR
+      # cannot change how it is judged.
+      - name: Trusted PR?
+        id: trust
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || (github.event.issue.pull_request && github.event.issue.number) || '' }}
+        run: |
+          restrict=true
+          if [ -z "$PR_NUMBER" ]; then
+            echo "Not a pull request – default protection."
+          else
+            read -r head_repo author author_type < <(gh api "repos/$REPO/pulls/$PR_NUMBER" \
+              --jq '"\(.head.repo.full_name // "none") \(.user.login) \(.user.type)"')
+            if [ "$head_repo" != "$REPO" ]; then
+              echo "PR #$PR_NUMBER comes from $head_repo, not from $REPO – default protection."
+            elif [ "$author" = "vladimirizdinsky" ] && [ "$author_type" = "User" ]; then
+              restrict=false
+            elif [ "$author" = "claude[bot]" ] && [ "$author_type" = "Bot" ]; then
+              restrict=false
+            else
+              echo "PR #$PR_NUMBER is by $author ($author_type) – default protection."
+            fi
+            [ "$restrict" = false ] && echo "PR #$PR_NUMBER by $author from $REPO – trusted, checks may run."
+          fi
+          echo "restrict=$restrict" >> "$GITHUB_OUTPUT"
+
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          restrict_untrusted_prs: ${{ steps.trust.outputs.restrict }}
           label_trigger: approved
           # Commits authored as claude[bot]; the action's default bot_id belongs to github-actions[bot].
           bot_name: "claude[bot]"
