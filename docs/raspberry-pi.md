@@ -54,6 +54,43 @@ sudo docker buildx version
 Docker starts automatically at boot. All `docker` commands in this guide use `sudo`, because the update agent also runs
 as root and uses root's GHCR login.
 
+### Enable memory limits
+
+`deploy/compose.yml` limits the memory of the containers (server 384 MB, proxy 64 MB), and the server's JVM heap is a
+share of that limit. Raspberry Pi OS disables the memory cgroup by default; Docker then ignores the limits,
+`docker compose up -d` prints a warning like `Your kernel does not support memory limit capabilities …` for both
+services and the JVM sizes its heap from the whole RAM of the Pi. Enable the memory cgroup before the first start of the stack.
+
+The kernel command line is `/boot/firmware/cmdline.txt`. It is a **single line** – the options must be appended to it,
+never put on a new line. Back it up, append the options and reboot:
+
+```bash
+sudo cp -n /boot/firmware/cmdline.txt /boot/firmware/cmdline.txt.bak   # -n: keep the first (original) backup
+grep -q 'cgroup_memory=1' /boot/firmware/cmdline.txt \
+  || sudo sed -i '1 s/$/ cgroup_enable=memory cgroup_memory=1/' /boot/firmware/cmdline.txt
+cat /boot/firmware/cmdline.txt   # still one line, ending with "cgroup_enable=memory cgroup_memory=1"
+sudo reboot
+```
+
+The `grep` guard makes sure the options are appended only once and `cp -n` keeps the original backup, even if the
+commands are run again. If the Pi doesn't boot afterwards, put the SD card into your computer and restore
+`cmdline.txt` from `cmdline.txt.bak` (the `bootfs` partition).
+
+Reconnect with `ssh` after the reboot and check that Docker supports memory limits now:
+
+```bash
+sudo docker info 2>&1 | grep -i 'memory limit'
+```
+
+The command prints nothing when the limits are supported. A `WARNING: No memory limit support` means the options are
+not active – check `cat /proc/cmdline`.
+
+If the stack is **already running** (you enable the limits later), recreate the containers so that the limits apply:
+
+```bash
+sudo docker compose -f /opt/nodestead/deploy/compose.yml --env-file /etc/nodestead/.env up -d --force-recreate
+```
+
 ## 3. Log in to GHCR with the read token
 
 The agent pulls images from the GitHub Container Registry (GHCR). It needs a read-only token.
