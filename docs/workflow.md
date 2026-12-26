@@ -109,6 +109,10 @@ in a comment and stops.
   - `@claude Please resolve the merge conflicts …` → Claude merges `main` into the PR branch and pushes;
   - PRs that change `.github/workflows/` get a note instead: the conflict is resolved from the chat session
     (the Claude GitHub App cannot push workflow files).
+- **Retry:** if the PR is still in conflict **6 hours** after the comment (same head commit – e.g. the Claude run
+  failed without pushing), Claude is asked once more; 6 hours after the second attempt a note **without** `@claude`
+  says that the conflict needs attention, and nothing more is posted for that commit. A new head commit starts again.
+  PRs that change `.github/workflows/` get only the one note.
 - release-please PRs are skipped (release-please updates them itself). Logic: `scripts/resolve-conflicts.sh`,
   tested by `scripts/test-resolve-conflicts.sh`.
 
